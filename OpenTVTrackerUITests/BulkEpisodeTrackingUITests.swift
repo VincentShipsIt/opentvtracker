@@ -8,6 +8,7 @@ final class BulkEpisodeTrackingUITests: XCTestCase {
         app = XCUIApplication()
         app.launchArguments = ["-ui-testing-bulk-watch"]
         app.launch()
+        app.tabBars.buttons["Up Next"].tap()
         XCTAssertTrue(app.staticTexts["Test Show"].waitForExistence(timeout: 5))
     }
 
@@ -54,25 +55,24 @@ final class BulkEpisodeTrackingUITests: XCTestCase {
 
         XCTAssertTrue(tabBar.waitForExistence(timeout: 2))
         XCTAssertEqual(tabBar.buttons.count, 4)
-        XCTAssertTrue(tabBar.buttons["Chat"].exists)
-        XCTAssertTrue(tabBar.buttons["Today"].exists)
-        XCTAssertTrue(tabBar.buttons["Discover"].exists)
-        XCTAssertTrue(tabBar.buttons["Library"].exists)
+        XCTAssertTrue(tabBar.buttons["Picks"].exists)
+        XCTAssertTrue(tabBar.buttons["Agent"].exists)
+        XCTAssertTrue(tabBar.buttons["Circle"].exists)
+        XCTAssertTrue(tabBar.buttons["Up Next"].exists)
         XCTAssertFalse(tabBar.buttons["Together"].exists)
         XCTAssertFalse(tabBar.buttons["Profile"].exists)
-        XCTAssertFalse(tabBar.buttons["AI"].exists)
     }
 
-    func testSwitchingTabsPreservesTodayNavigation() {
+    func testSwitchingTabsPreservesUpNextNavigation() {
         let upNextTitle = app.buttons["home.up-next-title"]
         XCTAssertTrue(upNextTitle.waitForExistence(timeout: 2))
         upNextTitle.tap()
         XCTAssertTrue(app.buttons["season.1"].waitForExistence(timeout: 2))
 
-        app.tabBars.buttons["Library"].tap()
-        XCTAssertTrue(app.buttons["library.settings"].waitForExistence(timeout: 2))
+        app.tabBars.buttons["Agent"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["assistant.composer"].waitForExistence(timeout: 3))
 
-        app.tabBars.buttons["Today"].tap()
+        app.tabBars.buttons["Up Next"].tap()
         XCTAssertTrue(app.buttons["season.1"].waitForExistence(timeout: 2))
     }
 
@@ -134,12 +134,9 @@ extension CoreJourneySmokeUITests {
 
     func testSettingsOpensViewingDiaryWithoutLibrarySectionMenu() {
         launchCoreJourneys()
-        app.buttons["today.settings"].tap()
+        app.buttons["upnext.settings"].tap()
 
         assertExists(app.descendants(matching: .any)["settings.space-switch"])
-        let spaceSwitch = app.descendants(matching: .any)["settings.space-switch"]
-        XCTAssertTrue(spaceSwitch.label.localizedCaseInsensitiveContains("Shake"))
-        XCTAssertTrue(spaceSwitch.label.localizedCaseInsensitiveContains("people icon"))
 
         let diary = app.buttons["settings.viewing-diary"]
         assertExists(diary)
@@ -151,7 +148,7 @@ extension CoreJourneySmokeUITests {
 
     func testLibraryHistoryUsesHistoryNavigationTitle() {
         launchCoreJourneys()
-        app.tabBars.buttons["Library"].tap()
+        app.buttons["upnext.library"].tap()
 
         let sectionMenu = app.buttons["library.section-menu"]
         assertExists(sectionMenu)
@@ -166,37 +163,6 @@ extension CoreJourneySmokeUITests {
         assertNavigationTitle("History")
     }
 
-    func testNonHeroQueueCardMarksProgressIntoPrivateDiary() {
-        launchCoreJourneys()
-
-        let queueMenu = app.buttons["today.queue-actions.ui-test-queue-show"]
-        scrollToElement(queueMenu)
-        queueMenu.tap()
-
-        let markByID = app.buttons["today.queue-mark-watched"]
-        if markByID.waitForExistence(timeout: 2) {
-            markByID.tap()
-        } else {
-            let markByLabel = app.buttons["Mark next episode watched"]
-            assertExists(markByLabel)
-            markByLabel.tap()
-        }
-
-        app.buttons["today.settings"].tap()
-        let diary = app.buttons["settings.viewing-diary"]
-        assertExists(diary)
-        diary.tap()
-
-        let diaryEntry = app.buttons.matching(
-            NSPredicate(
-                format: "identifier BEGINSWITH %@ AND label CONTAINS %@",
-                "diary.entry.",
-                "Queue Show"
-            )
-        ).firstMatch
-        assertExists(diaryEntry)
-    }
-
     func testEpisodeTrackingAppearsInPrivateDiary() {
         launchCoreJourneys()
         openFirstEpisode()
@@ -206,7 +172,10 @@ extension CoreJourneySmokeUITests {
         markWatched.tap()
         assertExists(app.buttons["Mark episode unwatched"])
 
-        app.tabBars.buttons["Library"].tap()
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.buttons["upnext.library"].tap()
         openViewingDiary()
 
         let diaryEntry = app.buttons.matching(
@@ -220,40 +189,20 @@ extension CoreJourneySmokeUITests {
         )
     }
 
-    func testPrivatePartnerJourneyOpensEpisodeConversation() {
+    func testCircleTabOpensPartnerInviteSheet() {
         launchCoreJourneys()
-        XCTAssertFalse(app.tabBars.buttons["Together"].exists)
-        XCTAssertEqual(app.tabBars.buttons.count, 4)
-        switchToSharedSpace()
+        app.tabBars.buttons["Circle"].tap()
 
-        assertExists(app.staticTexts["Test couch"])
-        app.tabBars.buttons["Library"].tap()
-        assertExists(app.buttons["together.viewing-analytics"])
-        app.tabBars.buttons["Today"].tap()
-
-        let manageSharing = app.buttons["together.manage-sharing"]
-        assertExists(manageSharing)
-        manageSharing.tap()
+        let invite = app.buttons["circle.invite"]
+        assertExists(invite)
+        invite.tap()
         assertExists(app.navigationBars["Connect partner"])
-        assertExists(app.staticTexts["Invitation-only iCloud share"])
         app.buttons["Done"].tap()
-
-        let sharedTitle = app.buttons["together.shared-title.ui-test-show"]
-        assertExists(sharedTitle)
-        sharedTitle.tap()
-        openFirstEpisodeFromDetails()
-
-        let markTogether = app.buttons["Mark watched together"]
-        scrollToElement(markTogether)
-        assertExists(app.staticTexts["Private episode thread"])
-        assertExists(markTogether)
-        markTogether.tap()
-        assertExists(app.textFields["Add a private note"])
     }
 
     func testRegionPickerKeepsCountryAndCodeOnOneRow() {
         launchCoreJourneys()
-        app.buttons["today.settings"].tap()
+        app.buttons["upnext.settings"].tap()
         assertExists(app.navigationBars["Settings"])
 
         let streamingRegion = app.buttons.matching(

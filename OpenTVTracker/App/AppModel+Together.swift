@@ -87,8 +87,9 @@ extension AppModel {
         sharedSpace.membershipState = state
         sharedSpace.isCloudSharingEnabled = state == .pending || state == .accepted
         if state == .revoked || state == .left {
-            // A former partner's votes must not resurface in the next shared space.
+            // A former partner's votes and circle drops must not resurface in the next shared space.
             sharedSpace.suggestionVotes = nil
+            sharedSpace.circleDrops = nil
         }
         persist()
         if sharedSpace.isCloudSharingEnabled {
@@ -247,7 +248,8 @@ extension AppModel {
             .filter { !$0.isDeleted }
             .flatMap(\.titleIDs)
         let voteTitleIDs = (sharedSpace.suggestionVotes ?? []).map(\.titleID)
-        let sharedTitleIDs = Array(Set(sharedSpace.titleIDs + listTitleIDs + voteTitleIDs)).sorted()
+        let dropTitleIDs = (sharedSpace.circleDrops ?? []).map(\.titleID)
+        let sharedTitleIDs = Array(Set(sharedSpace.titleIDs + listTitleIDs + voteTitleIDs + dropTitleIDs)).sorted()
         let catalog = discoverableTitles
         sharedSpace.titleMetadata = sharedTitleIDs.compactMap { id in
             if let title = titles.first(where: { $0.id == id }) ?? catalog.first(where: { $0.id == id }) {

@@ -186,8 +186,69 @@ final class SharedSuggestionVotesTests: XCTestCase {
         }
     }
 
-    func testChatIsTheDefaultFrontDoor() {
-        XCTAssertEqual(AppTab.launchDefault, .chat)
+    func testPicksIsTheDefaultFrontDoor() {
+        XCTAssertEqual(AppTab.launchDefault, .picks)
+    }
+
+    func testMultiMemberCirclePreservesDistinctVotesPerMember() {
+        let votes = [
+            vote(.like, member: viewer, offset: 0),
+            vote(.like, member: partner, offset: 5),
+            vote(.maybe, member: "alex", offset: 10),
+            vote(.like, member: "maya", offset: 15)
+        ]
+        let circleBoard = board(votes)
+
+        XCTAssertEqual(circleBoard.votesByMember(for: "severance").count, 4)
+        XCTAssertEqual(circleBoard.otherLikedMemberIDs(for: "severance"), ["maya", partner])
+        XCTAssertEqual(circleBoard.likeCount(for: "severance"), 3)
+        XCTAssertTrue(circleBoard.isMatched(for: "severance"))
+    }
+
+    func testClearSuggestionVoteRemovesOnlyCurrentMembersVote() throws {
+        let model = AppModel(store: MemoryLibraryStore(), seed: .sample)
+        let title = try XCTUnwrap(model.titles.first)
+        model.castSuggestionVote(.like, for: title, at: now)
+
+        model.clearSuggestionVote(for: title.id)
+
+        XCTAssertNil(model.suggestionVoteBoard.myChoice(for: title.id))
+    }
+
+    func testDropToCircleRecordsDropLikesTitleAndReconciles() throws {
+        let model = AppModel(store: MemoryLibraryStore(), seed: .sample)
+        let title = try XCTUnwrap(model.titles.first)
+
+        model.dropToCircle(title, note: "Watch tonight?", at: now)
+
+        XCTAssertEqual(model.circleDrops.count, 1)
+        XCTAssertEqual(model.circleDrops.first?.titleID, title.id)
+        XCTAssertEqual(model.circleDrops.first?.note, "Watch tonight?")
+        XCTAssertEqual(model.suggestionVoteBoard.myChoice(for: title.id), .like)
+
+        let remoteDrop = CircleDrop(
+            id: "remote-1",
+            titleID: title.id,
+            senderID: partner,
+            senderName: "Chloé",
+            senderInitials: "CH",
+            note: "Yes!",
+            createdAt: now.addingTimeInterval(30)
+        )
+        let merged = CircleDropReconciler.merge(remote: [remoteDrop], local: model.circleDrops)
+        XCTAssertEqual(merged.map(\.id).first, "remote-1")
+        XCTAssertEqual(merged.count, 2)
+    }
+
+    func testRankedPicksAppliesRuntimeAndMoodFilters() {
+        let model = AppModel(store: MemoryLibraryStore(), seed: .sample)
+        var filter = PicksFilterState()
+        filter.runtime = .short
+
+        let shortPicks = model.rankedPicks(for: .couple, filter: filter, excludeVoted: false)
+
+        XCTAssertFalse(shortPicks.isEmpty)
+        XCTAssertTrue(shortPicks.allSatisfy { $0.runtimeMinutes <= 40 })
     }
 
     func testDailyCardsAreDistinctTitles() {

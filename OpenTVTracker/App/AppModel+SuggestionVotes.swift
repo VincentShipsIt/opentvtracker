@@ -1,5 +1,10 @@
 import Foundation
 
+struct SocialWhisper: Equatable, Sendable {
+    let initials: String
+    let text: String
+}
+
 extension AppModel {
     var suggestionVoteBoard: SuggestionVoteBoard {
         SuggestionVoteBoard(
@@ -10,6 +15,50 @@ extension AppModel {
 
     var hasSharingPartner: Bool {
         sharedSpace.members.contains { !$0.isCurrentUser }
+    }
+
+    var otherCircleMembers: [SpaceMember] {
+        sharedSpace.members.filter { !$0.isCurrentUser }
+    }
+
+    var primaryPartner: SpaceMember? {
+        otherCircleMembers.first
+    }
+
+    var circleDrops: [CircleDrop] {
+        (sharedSpace.circleDrops ?? []).sorted { ($0.createdAt, $0.id) > ($1.createdAt, $1.id) }
+    }
+
+    func circleMember(id: SpaceMember.ID) -> SpaceMember? {
+        sharedSpace.members.first { $0.id == id }
+    }
+
+    func socialWhisper(for titleID: MediaTitle.ID, audience: WatchingAudience) -> SocialWhisper? {
+        guard audience != .solo else { return nil }
+        let likedOthers = suggestionVoteBoard.otherLikedMemberIDs(for: titleID)
+        if !likedOthers.isEmpty {
+            let names = likedOthers.compactMap { circleMember(id: $0)?.name }
+            let leadInitials = likedOthers.first
+                .flatMap { circleMember(id: $0)?.initials }
+                ?? "♡"
+            if audience == .couple, let firstName = names.first {
+                return SocialWhisper(initials: leadInitials, text: "\(firstName) swiped right")
+            }
+            if names.count == 1, let firstName = names.first {
+                return SocialWhisper(initials: leadInitials, text: "\(firstName) liked this")
+            }
+            if names.count == 2 {
+                return SocialWhisper(initials: leadInitials, text: "\(names[0]) & \(names[1]) liked this")
+            }
+            return SocialWhisper(initials: leadInitials, text: "\(likedOthers.count) in Circle liked this")
+        }
+
+        if let drop = circleDrops.first(where: { $0.titleID == titleID && $0.senderID != currentMemberID }) {
+            let trimmed = drop.note.trimmingCharacters(in: .whitespacesAndNewlines)
+            let text = trimmed.isEmpty ? "\(drop.senderName) sent this" : "\(drop.senderName): “\(trimmed)”"
+            return SocialWhisper(initials: drop.senderInitials, text: text)
+        }
+        return nil
     }
 
     /// The three starter cards for the chat home screen. With a partner connected they
@@ -24,7 +73,58 @@ extension AppModel {
         )
     }
 
-    /// Records the current member's vote on a title and shares it with the partner.
+    /// Ranked titles for the full-screen swipe deck and Apple TV library grid.
+    func rankedPicks(
+        for audience: WatchingAudience,
+        filter: PicksFilterState,
+        excludeVoted: Bool
+    ) -> [MediaTitle] {
+        let board = suggestionVoteBoard
+        var seenIDs: Set<MediaTitle.ID> = []
+        let pool = (recommendations + discoverableTitles + catalogSearchResults)
+            .filter { seenIDs.insert($0.id).inserted }
+
+        let base = pool.filter { title in
+            if excludeVoted, board.myChoice(for: title.id) != nil { return false }
+            if excludeVoted, title.state == .completed || title.state == .dropped || title.isDisliked == true { return false }
+            if let kind = filter.kind, title.kind != kind { return false }
+            if !filter.runtime.matches(title.runtimeMinutes) { return false }
+            if filter.mood != .any, title.mood != filter.mood { return false }
+            return true
+        }
+
+        let providerMatches = selectedProviderIDs.isEmpty
+            ? base
+            : base.filter(isAvailableOnSelectedProviders)
+        let candidates = providerMatches.isEmpty ? base : providerMatches
+
+        let profiles = audience.prefersSharedTastes ? (sharedSpace.tasteProfiles ?? []) : []
+        return candidates.sorted { lhs, rhs in
+            let lhsOtherLiked = audience != .solo && !board.otherLikedMemberIDs(for: lhs.id).isEmpty
+            let rhsOtherLiked = audience != .solo && !board.otherLikedMemberIDs(for: rhs.id).isEmpty
+            if lhsOtherLiked != rhsOtherLiked { return lhsOtherLiked }
+
+            let lhsScore = pickScore(for: lhs, tasteProfiles: profiles)
+            let rhsScore = pickScore(for: rhs, tasteProfiles: profiles)
+            if lhsScore != rhsScore { return lhsScore > rhsScore }
+            return lhs.title.localizedCaseInsensitiveCompare(rhs.title) == .orderedAscending
+        }
+    }
+
+    private func pickScore(for title: MediaTitle, tasteProfiles: [MemberTasteProfile]) -> Double {
+        let providerBonus = isAvailableOnSelectedProviders(title) ? 2.5 : 0
+        let artworkBonus = title.posterURL != nil ? 1.5 : 0
+        let tasteBonus = tasteProfiles.reduce(0.0) { partial, profile in
+            let genreOverlap = Set(title.genres.map { $0.lowercased() })
+                .intersection(profile.preferredGenres.map { $0.lowercased() })
+                .count
+            let moodBonus = profile.preferredMoods.contains(title.mood) ? 1.0 : 0
+            return partial + Double(genreOverlap) * 1.2 + moodBonus
+        }
+        return title.rating + providerBonus + artworkBonus + tasteBonus
+    }
+
+    /// Records the current member's vote on a title and shares it with the partner / circle.
     /// Changing your mind replaces the earlier vote. The title itself travels with the
     /// vote, so a pick that only exists in search results still renders for the partner.
     func castSuggestionVote(_ choice: SuggestionVoteChoice, for title: MediaTitle, at date: Date = .now) {
@@ -41,6 +141,58 @@ extension AppModel {
             )
         )
         sharedSpace.suggestionVotes = votes
+        storeSharedTitleMetadata(title)
+        prepareSharedTitleMetadataForSync()
+        persist()
+        syncSharedStateSoon()
+    }
+
+    /// Removes the current member's vote for a title (used by swipe Undo and grid heart toggle).
+    func clearSuggestionVote(for titleID: MediaTitle.ID) {
+        let memberID = currentMemberID
+        guard var votes = sharedSpace.suggestionVotes else { return }
+        votes.removeAll { $0.titleID == titleID && $0.memberID == memberID }
+        sharedSpace.suggestionVotes = votes
+        prepareSharedTitleMetadataForSync()
+        persist()
+        syncSharedStateSoon()
+    }
+
+    /// Drops a title with a short human pitch into the partner / close circle feed.
+    func dropToCircle(_ title: MediaTitle, note: String, at date: Date = .now) {
+        let trimmed = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        let sender = currentMember
+        let drop = CircleDrop(
+            id: UUID().uuidString,
+            titleID: title.id,
+            senderID: currentMemberID,
+            senderName: sender.name,
+            senderInitials: AppAccessibility.displayedInitials(sender.initials),
+            note: trimmed.isEmpty ? "Watch this tonight?" : trimmed,
+            createdAt: date
+        )
+        var drops = sharedSpace.circleDrops ?? []
+        drops.insert(drop, at: 0)
+        sharedSpace.circleDrops = drops
+        castSuggestionVote(.like, for: title, at: date)
+    }
+
+    /// Promotes a matched title into Up Next / Watchlist so the user can start watching immediately.
+    func addMatchedTitleToUpNext(_ title: MediaTitle) {
+        if let index = ensureTrackableTitleIndex(for: title.id) {
+            if titles[index].state == .planned {
+                titles[index].state = .watching
+            }
+            titles[index].personalWatchlist = true
+        } else {
+            var tracked = title
+            tracked.state = .watching
+            tracked.personalWatchlist = true
+            titles.append(tracked)
+        }
+        if sharedSpace.resolvedMembershipState == .accepted, !sharedSpace.titleIDs.contains(title.id) {
+            sharedSpace.titleIDs.append(title.id)
+        }
         storeSharedTitleMetadata(title)
         prepareSharedTitleMetadataForSync()
         persist()

@@ -7,8 +7,9 @@ final class LocaleSettingsUITests: XCTestCase {
         app.launchArguments = ["-ui-testing-core-journeys"]
         app.launch()
 
+        app.tabBars.buttons["Up Next"].tap()
         XCTAssertTrue(app.buttons["home.up-next-title"].waitForExistence(timeout: 5))
-        app.buttons["today.settings"].tap()
+        app.buttons["upnext.settings"].tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
 
         let contentLanguage = app.buttons.matching(
@@ -45,8 +46,8 @@ final class LocaleSettingsUITests: XCTestCase {
         XCTAssertTrue(contentLanguage.label.contains("French"))
 
         app.buttons["Done"].tap()
-        XCTAssertTrue(app.buttons["today.settings"].waitForExistence(timeout: 5))
-        app.buttons["today.settings"].tap()
+        XCTAssertTrue(app.buttons["upnext.settings"].waitForExistence(timeout: 5))
+        app.buttons["upnext.settings"].tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
 
         let restoredContentLanguage = app.buttons.matching(

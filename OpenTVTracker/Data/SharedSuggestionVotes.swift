@@ -1,5 +1,66 @@
 import Foundation
 
+/// Who you are picking a show for right now.
+enum WatchingAudience: String, CaseIterable, Hashable, Identifiable, Codable, Sendable {
+    case couple
+    case circle
+    case solo
+
+    var id: Self { self }
+
+    var label: String {
+        switch self {
+        case .couple: "Us"
+        case .circle: "Circle"
+        case .solo: "Solo"
+        }
+    }
+
+    var menuSubtitle: String {
+        switch self {
+        case .couple: "You & partner"
+        case .circle: "Close circle"
+        case .solo: "Just you"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .couple: "heart.fill"
+        case .circle: "person.3.fill"
+        case .solo: "person.fill"
+        }
+    }
+
+    var prefersSharedTastes: Bool {
+        self != .solo
+    }
+}
+
+/// A show recommended directly to your partner or close circle with an optional short note.
+struct CircleDrop: Codable, Hashable, Identifiable, Sendable {
+    let id: String
+    let titleID: MediaTitle.ID
+    let senderID: SpaceMember.ID
+    let senderName: String
+    let senderInitials: String
+    let note: String
+    let createdAt: Date
+}
+
+enum CircleDropReconciler {
+    static func merge(remote: [CircleDrop], local: [CircleDrop]) -> [CircleDrop] {
+        var byID: [String: CircleDrop] = [:]
+        for drop in remote + local {
+            if let existing = byID[drop.id], existing.createdAt > drop.createdAt {
+                continue
+            }
+            byID[drop.id] = drop
+        }
+        return byID.values.sorted { ($0.createdAt, $0.id) > ($1.createdAt, $1.id) }
+    }
+}
+
 /// How one member felt about a suggested title.
 enum SuggestionVoteChoice: String, Codable, CaseIterable, Sendable {
     case like
@@ -118,6 +179,40 @@ struct SuggestionVoteBoard: Equatable, Sendable {
 
     func partnerChoice(for titleID: MediaTitle.ID) -> SuggestionVoteChoice? {
         latestVote(for: titleID) { $0.memberID != currentMemberID }?.choice
+    }
+
+    /// Every member's latest vote for a title, preserving distinct close-circle members.
+    func votesByMember(for titleID: MediaTitle.ID) -> [SpaceMember.ID: SuggestionVoteChoice] {
+        var latestByMember: [SpaceMember.ID: SharedSuggestionVote] = [:]
+        for vote in votes where vote.titleID == titleID {
+            if let existing = latestByMember[vote.memberID], existing.votedAt > vote.votedAt {
+                continue
+            }
+            latestByMember[vote.memberID] = vote
+        }
+        return latestByMember.mapValues(\.choice)
+    }
+
+    /// Member IDs who liked this title (including the current user when applicable).
+    func likedMemberIDs(for titleID: MediaTitle.ID) -> [SpaceMember.ID] {
+        votesByMember(for: titleID)
+            .filter { $0.value == .like }
+            .map(\.key)
+            .sorted()
+    }
+
+    /// Other members (partner or close circle) who liked this title.
+    func otherLikedMemberIDs(for titleID: MediaTitle.ID) -> [SpaceMember.ID] {
+        likedMemberIDs(for: titleID).filter { $0 != currentMemberID }
+    }
+
+    func likeCount(for titleID: MediaTitle.ID) -> Int {
+        likedMemberIDs(for: titleID).count
+    }
+
+    /// True when the current user and at least one other member both liked this title.
+    func isMatched(for titleID: MediaTitle.ID) -> Bool {
+        myChoice(for: titleID) == .like && !otherLikedMemberIDs(for: titleID).isEmpty
     }
 
     func verdict(for titleID: MediaTitle.ID) -> SuggestionVerdict {

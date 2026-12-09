@@ -18,7 +18,7 @@ final class CoreJourneySmokeUITests: XCTestCase {
         app = nil
     }
 
-    func testFirstRunCompletesIntoPopulatedToday() {
+    func testFirstRunCompletesIntoPopulatedUpNext() {
         launch(with: "-ui-testing-first-run")
 
         assertExists(app.staticTexts["Choose your services"])
@@ -28,11 +28,12 @@ final class CoreJourneySmokeUITests: XCTestCase {
         assertExists(app.staticTexts["Watch together, privately"])
         tapContinue()
 
+        app.tabBars.buttons["Up Next"].tap()
         assertExists(app.buttons["home.up-next-title"])
         assertExists(app.staticTexts["Test Show"])
     }
 
-    func testFirstRunSpaceSwitchHintDoesNotMentionSwipe() {
+    func testFirstRunSpaceSwitchHintExplainsAudienceMenu() {
         launch(with: "-ui-testing-first-run")
         tapContinue()
         tapContinue()
@@ -41,19 +42,19 @@ final class CoreJourneySmokeUITests: XCTestCase {
         let hint = app.descendants(matching: .any)["first-run.space-switch-hint"]
         assertExists(hint)
         let label = hint.label.lowercased()
-        XCTAssertFalse(label.contains("swipe"), "Expected first-run copy to stop teaching the deleted swipe")
-        XCTAssertTrue(label.contains("shake"), "Expected first-run copy to name shaking the device")
+        XCTAssertFalse(label.contains("swipe"), "Expected first-run copy not to mention swipe")
         XCTAssertTrue(
-            label.contains("people icon") || label.contains("top left"),
-            "Expected first-run copy to name the leading toolbar control"
+            label.contains("top left") && label.contains("circle"),
+            "Expected first-run copy to explain the top-left Us/Circle/Solo menu"
         )
     }
 
     func testSearchOpensDetailsAndInAppTrailerFallback() {
         launchCoreJourneys()
-        app.tabBars.buttons["Discover"].tap()
+        app.tabBars.buttons["Picks"].tap()
+        app.buttons["picks.layout-toggle"].tap()
 
-        let searchField = app.searchFields.firstMatch
+        let searchField = app.textFields["picks.grid-search"]
         assertExists(searchField)
         searchField.tap()
         searchField.typeText("Test Show")
@@ -79,72 +80,33 @@ final class CoreJourneySmokeUITests: XCTestCase {
         assertExists(app.descendants(matching: .any)["Open trailer on YouTube"])
     }
 
-    func testDiscoverBrowsesCatalogWithoutSearching() {
+    func testPicksGridBrowsesCatalogWithoutSearching() {
         launchCoreJourneys()
-        app.tabBars.buttons["Discover"].tap()
+        app.tabBars.buttons["Picks"].tap()
+        app.buttons["picks.layout-toggle"].tap()
 
-        let heading = app.staticTexts["Browse everything"]
-        scrollToElement(heading)
-        let browser = app.descendants(matching: .any)["discover.catalog-browser"]
-        assertExists(browser)
+        let grid = app.descendants(matching: .any)["picks.library-grid"]
+        assertExists(grid)
     }
 
-    /// Guards the return leg specifically. Only the outbound crossing was covered, so a
-    /// regression that left the toolbar button pointing at the space it was already in
-    /// stranded anyone who crossed over, and still left CI green.
-    func testSpaceToggleCarriesBackToPersonal() {
+    func testAudienceMenuSwitchesBetweenUsCircleAndSolo() {
         launchCoreJourneys()
+        app.tabBars.buttons["Picks"].tap()
 
-        switchToSharedSpace()
-        assertExists(app.staticTexts["Test couch"])
+        let toggle = app.buttons["space-mode-toggle"]
+        assertExists(toggle)
+        toggle.tap()
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Solo")).firstMatch.tap()
+        XCTAssertTrue(toggle.label.contains("Solo"))
 
-        switchToPersonalSpace()
-        assertExists(app.buttons["home.up-next-title"])
-        assertDisappears(app.staticTexts["Test couch"])
-    }
-
-    /// The shake that replaced the space swipe cannot be generated from XCUITest — the
-    /// Simulator only offers it from its own Hardware menu — so the switch itself is
-    /// exercised through the toolbar button above. What is testable here is the promise the
-    /// shake makes by *not* sharing a vocabulary with anything on screen: no drag anywhere,
-    /// on a shelf or across the middle of the room, may switch spaces any more.
-    ///
-    /// Checking that the space stayed put is only half a test. A drag that landed on nothing
-    /// at all would leave the space alone too, so this also requires the shelf to have
-    /// scrolled: the gesture must reach the carousel and be kept by it.
-    func testNoSidewaysDragSwitchesSpaces() {
-        launchCoreJourneys()
-
-        // Across open screen, well above the shelves — where the old space swipe lived, and
-        // where a leftover gesture would still be waiting.
-        dragAcrossSpaces(from: 0.8, to: 0.2)
-        assertNeverAppears(app.staticTexts["Test couch"])
-
-        // The carousel, not the section around it — and it is what gets scrolled into view,
-        // too. The section is hittable as soon as its heading clears the fold while the
-        // posters are still below it, so scrolling to the section left the gesture landing
-        // offscreen.
-        let shelf = app.descendants(matching: .any)["today.start-watching"]
-        let carousel = shelf.scrollViews.firstMatch
-        assertExists(carousel)
-        scrollToElement(carousel)
-
-        let firstPoster = carousel.buttons.firstMatch
-        assertExists(firstPoster)
-        let restingX = firstPoster.frame.minX
-
-        carousel.swipeLeft()
-
-        assertNeverAppears(app.staticTexts["Test couch"])
-        XCTAssertLessThan(
-            firstPoster.frame.minX,
-            restingX - 40,
-            "Expected the drag to scroll the shelf it started on"
-        )
+        toggle.tap()
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Us")).firstMatch.tap()
+        XCTAssertTrue(toggle.label.contains("Us"))
     }
 
     func launchCoreJourneys() {
         launch(with: "-ui-testing-core-journeys")
+        app.tabBars.buttons["Up Next"].tap()
         assertExists(app.buttons["home.up-next-title"], timeout: 10)
     }
 

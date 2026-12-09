@@ -350,6 +350,7 @@ struct SharedSpace: Codable, Hashable, Identifiable, Sendable {
     var titleMetadata: [MediaTitle]? = nil
     var sharedLists: [SharedMediaList]? = nil
     var suggestionVotes: [SharedSuggestionVote]? = nil
+    var circleDrops: [CircleDrop]? = nil
 
     var resolvedMembershipState: SharedMembershipState {
         membershipState ?? (isCloudSharingEnabled ? .accepted : .local)
