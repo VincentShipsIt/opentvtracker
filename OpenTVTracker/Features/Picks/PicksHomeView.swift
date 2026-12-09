@@ -1,0 +1,182 @@
+import SwiftUI
+
+/// Primary front door: full-screen Tinder-style swipe deck with 1-tap toggle to an Apple TV Library Grid.
+struct PicksHomeView: View {
+    @Environment(AppModel.self) private var model
+    @Binding var audience: WatchingAudience
+    @Binding var selectedTab: AppTab
+
+    @State private var layoutMode: PicksLayoutMode = .swipe
+    @State private var filter = PicksFilterState()
+    @State private var searchText = ""
+    @State private var showsFilters = false
+    @State private var selectedTitle: MediaTitle?
+    @State private var matchedTitle: MediaTitle?
+
+    var body: some View {
+        NavigationStack {
+            ZStack(alignment: .top) {
+                switch layoutMode {
+                case .swipe:
+                    PicksSwipeDeckView(
+                        titles: model.rankedPicks(for: audience, filter: filter, excludeVoted: true),
+                        audience: audience,
+                        onSelectTitle: { selectedTitle = $0 },
+                        onSwitchToGrid: { layoutMode = .grid },
+                        onOpenAgent: { selectedTab = .agent },
+                        onResetFilters: { filter.reset() },
+                        onMatched: { matchedTitle = $0 }
+                    )
+                case .grid:
+                    PicksLibraryGridView(
+                        titles: model.rankedPicks(for: audience, filter: filter, excludeVoted: false),
+                        audience: audience,
+                        searchText: $searchText,
+                        onSelectTitle: { selectedTitle = $0 },
+                        onMatched: { matchedTitle = $0 }
+                    )
+                }
+
+                floatingTopBar
+            }
+            .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(item: $selectedTitle) { title in
+                MediaDetailView(titleID: title.id)
+            }
+            .sheet(isPresented: $showsFilters) {
+                PicksFilterSheet(filter: $filter)
+            }
+            .overlay {
+                if let matchedTitle {
+                    MatchCelebrationOverlay(
+                        title: matchedTitle,
+                        partner: model.primaryPartner,
+                        onAddToUpNext: {
+                            model.addMatchedTitleToUpNext(matchedTitle)
+                            self.matchedTitle = nil
+                            selectedTab = .upNext
+                        },
+                        onKeepBrowsing: {
+                            self.matchedTitle = nil
+                        }
+                    )
+                }
+            }
+            .task(id: searchText) {
+                guard layoutMode == .grid else { return }
+                await model.searchCatalog(text: searchText)
+            }
+        }
+    }
+
+    private var floatingTopBar: some View {
+        HStack {
+            AudienceMenuButton(audience: $audience)
+
+            Spacer()
+
+            HStack(spacing: 4) {
+                FloatingGlassIconButton(
+                    systemImage: layoutMode == .swipe ? "square.grid.2x2" : "rectangle.stack",
+                    accessibilityLabel: layoutMode == .swipe ? "Switch to Library Grid" : "Switch to Swipe Deck",
+                    isActive: layoutMode == .grid
+                ) {
+                    layoutMode = layoutMode == .swipe ? .grid : .swipe
+                }
+                .accessibilityIdentifier("picks.layout-toggle")
+
+                FloatingGlassIconButton(
+                    systemImage: "slider.horizontal.3",
+                    accessibilityLabel: "Filters",
+                    showsDot: filter.isActive
+                ) {
+                    showsFilters = true
+                }
+                .accessibilityIdentifier("picks.filters")
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
+    }
+}
+
+private struct MatchCelebrationOverlay: View {
+    @Environment(AppModel.self) private var model
+    let title: MediaTitle
+    let partner: SpaceMember?
+    let onAddToUpNext: () -> Void
+    let onKeepBrowsing: () -> Void
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.88)
+                .ignoresSafeArea()
+
+            VStack(spacing: 16) {
+                HStack(spacing: -12) {
+                    avatarCircle(
+                        AppAccessibility.displayedInitials(model.currentMember.initials),
+                        tint: .blue
+                    )
+                    avatarCircle(
+                        AppAccessibility.displayedInitials(partner?.initials ?? "US"),
+                        tint: .pink
+                    )
+                }
+
+                Text("MATCHED")
+                    .font(.caption.weight(.black))
+                    .tracking(2)
+                    .foregroundStyle(.green)
+
+                Text(title.title)
+                    .font(.largeTitle.weight(.heavy))
+                    .foregroundStyle(.white)
+                    .multilineTextAlignment(.center)
+
+                Text("You and \(partner?.name ?? "your partner") both swiped right.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+
+                VStack(spacing: 10) {
+                    Button {
+                        onAddToUpNext()
+                    } label: {
+                        Text("Add to Up Next")
+                            .font(.headline)
+                            .foregroundStyle(.black)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 50)
+                            .background(.white, in: RoundedRectangle(cornerRadius: 14))
+                    }
+                    .buttonStyle(.plain)
+
+                    Button {
+                        onKeepBrowsing()
+                    } label: {
+                        Text("Keep Browsing")
+                            .font(.headline)
+                            .foregroundStyle(.white)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 50)
+                            .background(.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 14))
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.top, 10)
+            }
+            .padding(28)
+        }
+        .accessibilityIdentifier("picks.match-overlay")
+    }
+
+    private func avatarCircle(_ initials: String, tint: Color) -> some View {
+        Text(initials)
+            .font(.subheadline.weight(.bold))
+            .foregroundStyle(.white)
+            .frame(width: 52, height: 52)
+            .background(tint.gradient, in: Circle())
+            .overlay { Circle().strokeBorder(.black, lineWidth: 3) }
+    }
+}

@@ -7,6 +7,7 @@ extension EnvironmentValues {
 struct PosterArtwork: View {
     let title: MediaTitle
     var cornerRadius: CGFloat = AppTheme.compactRadius
+    var showsBorder = true
 
     var body: some View {
         NetworkArtwork(
@@ -18,8 +19,10 @@ struct PosterArtwork: View {
         .clipped()
         .clipShape(.rect(cornerRadius: cornerRadius))
         .overlay {
-            RoundedRectangle(cornerRadius: cornerRadius)
-                .strokeBorder(.white.opacity(0.14))
+            if showsBorder && cornerRadius > 0 {
+                RoundedRectangle(cornerRadius: cornerRadius)
+                    .strokeBorder(.white.opacity(0.14))
+            }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Poster for \(title.title)")

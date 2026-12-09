@@ -215,28 +215,15 @@ struct FirstRunView: View {
         .tint(AppSpaceMode.shared.accent)
     }
 
-    /// The only place the space switch is ever spelled out during first run.
-    ///
-    /// Shake is unnamed on the main screens, and the toolbar button is icon-only, so
-    /// onboarding has to say both once, plainly, next to the explanation of what the
-    /// shared space even is. Settings repeats the same two paths after first run.
     private var spaceSwitchHint: some View {
         GlassSurface(cornerRadius: AppTheme.compactRadius) {
             VStack(alignment: .leading, spacing: 12) {
-                Label("Moving between the two spaces", systemImage: "arrow.left.arrow.right")
+                Label("Switch who you’re watching with", systemImage: "arrow.left.arrow.right")
                     .font(.headline)
 
-                VStack(alignment: .leading, spacing: 8) {
-                    Label("Shake this iPhone", systemImage: "iphone.radiowaves.left.and.right")
-                    // The toolbar button renders icon-only, so naming its label here would
-                    // point at text the user never sees. Describe the glyph instead.
-                    Label(
-                        "Or tap the people icon at the top left",
-                        systemImage: AppSpaceMode.shared.symbol
-                    )
-                }
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+                Text("Tap Us, Circle, or Solo at the top left of any tab to tailor picks for your partner, your close circle, or yourself.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(16)

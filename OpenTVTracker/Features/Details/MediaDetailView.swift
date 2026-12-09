@@ -11,35 +11,43 @@ struct MediaDetailView: View {
     @State private var showsSharedNoteEditor = false
     @State private var showsReminderEditor = false
     @State private var showsPartnerInvitation = false
+    @State private var showsCircleDropSheet = false
 
     var body: some View {
         ZStack {
-            AmbientBackdrop()
+            Color.black.ignoresSafeArea()
 
             if let title {
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: AppTheme.sectionSpacing) {
+                    LazyVStack(alignment: .leading, spacing: 0) {
                         hero(title)
-                        actions(title)
-                        story(title)
-                        MediaRatingSummary(title: title)
-                        sourceAttribution(title)
-                        availability(title)
-                        MediaEpisodeSection(title: title)
-                        if title.kind == .movie {
-                            TitleCinemaAvailability(title: title)
+
+                        VStack(alignment: .leading, spacing: AppTheme.sectionSpacing) {
+                            quickSocialBar(title)
+                            story(title)
+                            actions(title)
+                            MediaRatingSummary(title: title)
+                            sourceAttribution(title)
+                            availability(title)
+                            MediaEpisodeSection(title: title)
+                            if title.kind == .movie {
+                                TitleCinemaAvailability(title: title)
+                            }
+                            community(title)
                         }
-                        community(title)
+                        .padding(.horizontal, AppTheme.horizontalPadding)
+                        .padding(.top, 16)
+                        .padding(.bottom, 40)
                     }
-                    .padding(.horizontal, AppTheme.horizontalPadding)
-                    .padding(.bottom, 36)
                 }
+                .ignoresSafeArea(edges: .top)
             } else {
                 ContentUnavailableView("Title unavailable", systemImage: "questionmark.folder")
             }
         }
         .navigationTitle(title?.title ?? "Details")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(.hidden, for: .navigationBar)
         .task(id: titleID) {
             await model.refreshCatalogDetails(for: titleID)
         }
@@ -71,6 +79,11 @@ struct MediaDetailView: View {
                 sharingService: partnerSharingService
             )
         }
+        .sheet(isPresented: $showsCircleDropSheet) {
+            if let title {
+                CircleDropEditorView(title: title)
+            }
+        }
         .navigationDestination(isPresented: $presentsMoreLikeThis) {
             MoreLikeThisView(sourceTitleID: titleID)
         }
@@ -87,6 +100,41 @@ struct MediaDetailView: View {
 
     private func hero(_ title: MediaTitle) -> some View {
         MediaDetailHero(title: title)
+    }
+
+    private func quickSocialBar(_ title: MediaTitle) -> some View {
+        let isLiked = model.suggestionVoteBoard.myChoice(for: title.id) == .like
+        return HStack(spacing: 10) {
+            Button {
+                if isLiked {
+                    model.clearSuggestionVote(for: title.id)
+                } else {
+                    model.castSuggestionVote(.like, for: title)
+                }
+            } label: {
+                Label(isLiked ? "Liked" : "Like", systemImage: isLiked ? "heart.fill" : "heart")
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(.black)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 46)
+                    .background(.white, in: RoundedRectangle(cornerRadius: 12))
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("detail.like")
+
+            Button {
+                showsCircleDropSheet = true
+            } label: {
+                Label("Send", systemImage: "paperplane.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 18)
+                    .frame(height: 46)
+                    .background(.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 12))
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("detail.send-to-circle")
+        }
     }
 
     private func actions(_ title: MediaTitle) -> some View {
@@ -179,69 +227,94 @@ struct MediaDetailView: View {
 }
 
 private struct MediaDetailHero: View {
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let title: MediaTitle
 
     var body: some View {
-        // A floor for narrow devices, not the hero's shape. Backdrops are 16:9 everywhere —
-        // TMDB serves `backdrop_path` at 1280×720, TVmaze backgrounds are 1920×1080 — and the
-        // surface declares that aspect, but a floor taller than the aspect yields overrides it.
-        // At 300 the hero came out ~362×300, so `scaledToFill` threw away a third of every
-        // still's width and the survivors read as a bad zoom. 200 clears the 190pt the poster
-        // and its insets need, and stays under the 203pt that 16:9 gives at full phone width,
-        // so the backdrop now lands uncropped and only genuinely narrow layouts pay for it.
-        AdaptiveHeroSurface(minimumHeight: 200) {
+        ZStack(alignment: .bottomLeading) {
             BackdropArtwork(title: title, cornerRadius: 0)
+                .frame(height: 390)
+                .frame(maxWidth: .infinity)
                 .accessibilityHidden(true)
-        } content: {
-            content
+
+            LinearGradient(
+                stops: [
+                    .init(color: .black.opacity(0.45), location: 0),
+                    .init(color: .clear, location: 0.35),
+                    .init(color: .black.opacity(0.75), location: 0.72),
+                    .init(color: .black, location: 1)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text(metaLine)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.white.opacity(0.75))
+
+                Text(title.title)
+                    .font(.system(size: 32, weight: .heavy))
+                    .foregroundStyle(.white)
+                    .lineLimit(3)
+
+                if let reason = title.recommendationReason, !reason.isEmpty {
+                    Text(reason)
+                        .font(.subheadline)
+                        .foregroundStyle(.white.opacity(0.78))
+                        .lineLimit(2)
+                }
+            }
+            .padding(.horizontal, AppTheme.horizontalPadding)
+            .padding(.bottom, 16)
         }
-        .padding(.top, 12)
         .accessibilityElement(children: .contain)
     }
 
-    @ViewBuilder
-    private var content: some View {
-        if dynamicTypeSize.isAccessibilitySize {
-            VStack(alignment: .leading, spacing: 14) {
-                poster(width: 88, height: 130)
-                metadata
-            }
-        } else {
-            HStack(alignment: .bottom, spacing: 14) {
-                poster(width: 104, height: 154)
-                metadata
-            }
-        }
+    private var metaLine: String {
+        var parts: [String] = []
+        if let provider = title.providers.first { parts.append(provider.name) }
+        parts.append(title.displayYear)
+        parts.append("★ \(title.rating.formatted(.number.precision(.fractionLength(1))))")
+        parts.append("\(title.runtimeMinutes)m")
+        if let progress = title.progress { parts.append(progress.label) }
+        return parts.joined(separator: " · ")
     }
+}
 
-    private func poster(width: CGFloat, height: CGFloat) -> some View {
-        PosterArtwork(title: title, cornerRadius: 12)
-            .frame(width: width, height: height)
-            .accessibilityHidden(true)
-    }
+private struct CircleDropEditorView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let title: MediaTitle
+    @State private var note = "Watch this tonight?"
 
-    private var metadata: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if let provider = title.providers.first {
-                ProviderBadge(provider: provider)
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Pitch to your circle") {
+                    TextField("Add a short note", text: $note, axis: .vertical)
+                        .lineLimit(2...4)
+                }
+                Section {
+                    Text("Sending likes \(title.title) and drops it into your Circle tab.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
             }
-            Text(title.title)
-                .font(.title.weight(.black))
-                .foregroundStyle(.white)
-            Text("\(title.displayYear) · \(title.kind.label) · \(title.runtimeMinutes) min")
-                .font(.caption)
-                .foregroundStyle(.white)
-            HStack {
-                RatingLabel(rating: title.rating)
-                if let progress = title.progress {
-                    Text(progress.label)
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.white)
+            .navigationTitle("Send \(title.title)")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Send") {
+                        model.dropToCircle(title, note: note)
+                        dismiss()
+                    }
+                    .fontWeight(.semibold)
                 }
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .presentationDetents([.medium])
     }
 }
 

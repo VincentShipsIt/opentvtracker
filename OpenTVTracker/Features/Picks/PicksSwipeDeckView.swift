@@ -1,0 +1,303 @@
+import SwiftUI
+
+/// Full-bleed edge-to-edge Tinder × Apple TV swipe deck.
+/// Drag right to like/match, drag left to pass, tap anywhere on the poster to open details.
+struct PicksSwipeDeckView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let titles: [MediaTitle]
+    let audience: WatchingAudience
+    let onSelectTitle: (MediaTitle) -> Void
+    let onSwitchToGrid: () -> Void
+    let onOpenAgent: () -> Void
+    let onResetFilters: () -> Void
+    let onMatched: (MediaTitle) -> Void
+
+    @State private var dragOffset: CGSize = .zero
+    @State private var isAnimatingOut = false
+    @State private var swipeHistory: [MediaTitle.ID] = []
+
+    private let swipeThreshold: CGFloat = 105
+
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+
+            if let topTitle = titles.first {
+                if titles.count > 1 {
+                    SwipeDeckPosterView(
+                        title: titles[1],
+                        whisper: model.socialWhisper(for: titles[1].id, audience: audience)
+                    )
+                        .scaleEffect(0.96 + min(abs(dragOffset.width) / 1400, 0.04))
+                        .opacity(0.65 + min(abs(dragOffset.width) / 350, 0.35))
+                        .allowsHitTesting(false)
+                }
+
+                SwipeDeckPosterView(
+                    title: topTitle,
+                    whisper: model.socialWhisper(for: topTitle.id, audience: audience)
+                )
+                    .overlay { swipeStamps }
+                    .offset(x: dragOffset.width, y: dragOffset.height * 0.18)
+                    .rotationEffect(.degrees(Double(dragOffset.width) * 0.035))
+                    .opacity(isAnimatingOut ? 0 : 1)
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        guard !isAnimatingOut, abs(dragOffset.width) < 8 else { return }
+                        onSelectTitle(topTitle)
+                    }
+                    .gesture(dragGesture(for: topTitle))
+                    .accessibilityIdentifier("picks.top-card")
+
+                bottomControls(for: topTitle)
+            } else {
+                emptyDeckState
+            }
+        }
+        .ignoresSafeArea()
+    }
+
+    private var swipeStamps: some View {
+        ZStack {
+            HStack {
+                Text("WATCH")
+                    .font(.title3.weight(.black))
+                    .tracking(1.6)
+                    .foregroundStyle(.green)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 6)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 10)
+                            .strokeBorder(.green, lineWidth: 2.5)
+                    }
+                    .rotationEffect(.degrees(-10))
+                    .opacity(dragOffset.width > 16 ? min(Double(dragOffset.width / swipeThreshold), 1) : 0)
+
+                Spacer()
+
+                Text("PASS")
+                    .font(.title3.weight(.black))
+                    .tracking(1.6)
+                    .foregroundStyle(.pink)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 6)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 10)
+                            .strokeBorder(.pink, lineWidth: 2.5)
+                    }
+                    .rotationEffect(.degrees(10))
+                    .opacity(dragOffset.width < -16 ? min(Double(-dragOffset.width / swipeThreshold), 1) : 0)
+            }
+            .padding(.horizontal, 24)
+            .padding(.top, 126)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .allowsHitTesting(false)
+    }
+
+    private func bottomControls(for title: MediaTitle) -> some View {
+        VStack {
+            Spacer()
+            HStack(spacing: 20) {
+                Button {
+                    undoLastSwipe()
+                } label: {
+                    Image(systemName: "arrow.uturn.backward")
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(.white.opacity(swipeHistory.isEmpty ? 0.35 : 0.9))
+                        .frame(width: 42, height: 42)
+                        .background(.ultraThinMaterial, in: Circle())
+                        .overlay { Circle().strokeBorder(.white.opacity(0.14)) }
+                }
+                .buttonStyle(.plain)
+                .disabled(swipeHistory.isEmpty)
+                .accessibilityLabel("Undo last swipe")
+                .accessibilityIdentifier("picks.undo")
+
+                Button {
+                    triggerSwipe(.pass, for: title)
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.title3.weight(.bold))
+                        .foregroundStyle(.pink)
+                        .frame(width: 56, height: 56)
+                        .background(.ultraThinMaterial, in: Circle())
+                        .overlay { Circle().strokeBorder(.white.opacity(0.16)) }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Pass on \(title.title)")
+                .accessibilityIdentifier("picks.pass")
+
+                Button {
+                    triggerSwipe(.like, for: title)
+                } label: {
+                    Image(systemName: "heart.fill")
+                        .font(.title3.weight(.bold))
+                        .foregroundStyle(.green)
+                        .frame(width: 56, height: 56)
+                        .background(.ultraThinMaterial, in: Circle())
+                        .overlay { Circle().strokeBorder(.white.opacity(0.16)) }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Like \(title.title)")
+                .accessibilityIdentifier("picks.like")
+            }
+            .padding(.bottom, 98)
+        }
+    }
+
+    private var emptyDeckState: some View {
+        VStack(spacing: 16) {
+            Image(systemName: "sparkles.tv")
+                .font(.largeTitle)
+                .foregroundStyle(.white.opacity(0.7))
+            Text("All caught up")
+                .font(.title2.weight(.bold))
+                .foregroundStyle(.white)
+            Text("Browse the Library Grid, ask the Agent, or clear filters for fresh picks.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 260)
+
+            HStack(spacing: 12) {
+                Button("Library Grid", action: onSwitchToGrid)
+                    .adaptiveGlassButton(prominent: true)
+                Button("Ask Agent", action: onOpenAgent)
+                    .adaptiveGlassButton()
+            }
+            Button("Reset filters", action: onResetFilters)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .padding(.top, 4)
+        }
+        .padding(32)
+    }
+
+    private func dragGesture(for title: MediaTitle) -> some Gesture {
+        DragGesture(minimumDistance: 10)
+            .onChanged { value in
+                guard !isAnimatingOut else { return }
+                dragOffset = value.translation
+            }
+            .onEnded { value in
+                guard !isAnimatingOut else { return }
+                let predicted = value.predictedEndTranslation.width
+                if value.translation.width > swipeThreshold || predicted > 240 {
+                    triggerSwipe(.like, for: title)
+                } else if value.translation.width < -swipeThreshold || predicted < -240 {
+                    triggerSwipe(.pass, for: title)
+                } else {
+                    withAnimation(reduceMotion ? nil : .spring(duration: 0.3, bounce: 0.2)) {
+                        dragOffset = .zero
+                    }
+                }
+            }
+    }
+
+    private func triggerSwipe(_ choice: SuggestionVoteChoice, for title: MediaTitle) {
+        guard !isAnimatingOut else { return }
+        let targetX: CGFloat = choice == .like ? 480 : -480
+        isAnimatingOut = true
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.22)) {
+            dragOffset = CGSize(width: targetX, height: 24)
+        }
+
+        Task { @MainActor in
+            if !reduceMotion {
+                try? await Task.sleep(for: .milliseconds(200))
+            }
+            let wasOtherLiked = audience != .solo
+                && !model.suggestionVoteBoard.otherLikedMemberIDs(for: title.id).isEmpty
+            model.castSuggestionVote(choice, for: title)
+            swipeHistory.append(title.id)
+            dragOffset = .zero
+            isAnimatingOut = false
+            if choice == .like && wasOtherLiked {
+                onMatched(title)
+            }
+        }
+    }
+
+    private func undoLastSwipe() {
+        guard let lastID = swipeHistory.popLast() else { return }
+        model.clearSuggestionVote(for: lastID)
+    }
+}
+
+private struct SwipeDeckPosterView: View {
+    let title: MediaTitle
+    let whisper: SocialWhisper?
+
+    var body: some View {
+        ZStack(alignment: .bottomLeading) {
+            PosterArtwork(title: title, cornerRadius: 0, showsBorder: false)
+                .ignoresSafeArea()
+
+            LinearGradient(
+                stops: [
+                    .init(color: .black.opacity(0.55), location: 0.0),
+                    .init(color: .black.opacity(0.08), location: 0.22),
+                    .init(color: .clear, location: 0.48),
+                    .init(color: .black.opacity(0.68), location: 0.72),
+                    .init(color: .black.opacity(0.96), location: 1.0)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+
+            VStack(alignment: .leading, spacing: 6) {
+                if let whisper {
+                    HStack(spacing: 7) {
+                        Text(whisper.initials)
+                            .font(.caption2.weight(.bold))
+                            .foregroundStyle(.white)
+                            .frame(width: 22, height: 22)
+                            .background(Color.pink.gradient, in: Circle())
+                        Text(whisper.text)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.white.opacity(0.92))
+                            .lineLimit(1)
+                    }
+                }
+
+                Text(title.title)
+                    .font(.system(size: 34, weight: .heavy, design: .default))
+                    .foregroundStyle(.white)
+                    .lineLimit(2)
+                    .shadow(color: .black.opacity(0.5), radius: 12, y: 2)
+
+                HStack {
+                    Text(metadataLine)
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(.white.opacity(0.75))
+                        .lineLimit(1)
+
+                    Spacer(minLength: 8)
+
+                    Text("Details")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.white.opacity(0.6))
+                }
+            }
+            .padding(.horizontal, 22)
+            .padding(.bottom, 168)
+            .allowsHitTesting(false)
+        }
+    }
+
+    private var metadataLine: String {
+        var parts: [String] = []
+        if let provider = title.providers.first {
+            parts.append(provider.name)
+        }
+        if let genre = title.genres.first {
+            parts.append(genre)
+        }
+        parts.append("\(title.runtimeMinutes)m")
+        return parts.joined(separator: " · ")
+    }
+}

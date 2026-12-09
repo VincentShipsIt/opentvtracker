@@ -2,7 +2,9 @@ import SwiftUI
 
 struct LibraryView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
     @Binding var selectedTab: AppTab
+    var showsDismissButton = false
     @State private var section: LibrarySection = .titles
     @State private var shelf: LibraryShelf = .keepWatching
     @State private var presentedSheet: LibrarySheet?
@@ -33,10 +35,6 @@ struct LibraryView: View {
                 }
             }
             .suspendsSpaceSwitchWhenCovered()
-            // Same shape as Today and Discover: system large title, one row of icons in
-            // the trailing toolbar group, nothing duplicated in the scroll content. The
-            // old screen stacked a hand-rolled title bar, a segmented control, and the
-            // shelf pills into four tiers of chrome before a single title appeared.
             .navigationTitle(section.navigationTitle)
             .navigationBarTitleDisplayMode(.large)
             .accessibilityIdentifier("library.root")
@@ -45,6 +43,11 @@ struct LibraryView: View {
             }
             .spaceModeToolbar()
             .toolbar {
+                if showsDismissButton {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Done") { dismiss() }
+                    }
+                }
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     LibrarySectionMenu(selection: $section)
 
@@ -70,7 +73,7 @@ struct LibraryView: View {
     }
 
     private func openDiscover() {
-        selectedTab = .discover
+        selectedTab = .picks
     }
 }
 
@@ -388,7 +391,7 @@ struct LibraryRow: View {
 }
 
 #Preview {
-    LibraryView(selectedTab: .constant(.library))
+    LibraryView(selectedTab: .constant(.upNext))
         .environment(AppModel(store: MemoryLibraryStore(), seed: .sample))
         .environment(\.allowsRemoteArtwork, false)
 }

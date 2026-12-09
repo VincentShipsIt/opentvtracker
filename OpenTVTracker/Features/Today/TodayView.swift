@@ -29,7 +29,7 @@ struct TodayView: View {
                             TodayRecommendationCard(
                                 title: recommendation,
                                 onAdd: { model.setWatchState(.planned, for: recommendation.id) },
-                                onOpenDiscover: { selectedTab = .discover },
+                                onOpenDiscover: { selectedTab = .picks },
                                 onHide: { model.setRecommendationDismissed(true, for: recommendation.id) }
                             )
                         } else {
@@ -37,7 +37,7 @@ struct TodayView: View {
                                 hasSelectedServices: !model.selectedProviderIDs.isEmpty,
                                 catalogError: model.catalogSearchError,
                                 onManageServices: { presentedSheet = .services },
-                                onOpenDiscover: { selectedTab = .discover }
+                                onOpenDiscover: { selectedTab = .picks }
                             )
                             .padding(.horizontal, AppTheme.horizontalPadding)
                         }
@@ -382,7 +382,7 @@ private struct UpNextHero: View {
 }
 
 #Preview {
-    TodayView(selectedTab: .constant(.today))
+    TodayView(selectedTab: .constant(.upNext))
         .environment(AppModel(store: MemoryLibraryStore(), seed: .sample))
         .environment(\.allowsRemoteArtwork, false)
 }

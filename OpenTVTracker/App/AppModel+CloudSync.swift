@@ -137,6 +137,10 @@ extension AppModel {
                 as: remoteSpace.resolvedCurrentMemberID
             )
         )
+        remoteSpace.circleDrops = CircleDropReconciler.merge(
+            remote: remoteSpace.circleDrops ?? [],
+            local: sharedSpace.circleDrops ?? []
+        )
         let retainedNoteEventIDs = Set(conversation.notes.map { "note:\($0.id)" })
         let retainedReactionEventIDs = Set(conversation.reactions.map {
             "reaction:\($0.id):\($0.occurredAt.timeIntervalSince1970)"

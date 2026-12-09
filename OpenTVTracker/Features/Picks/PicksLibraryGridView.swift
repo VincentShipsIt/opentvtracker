@@ -1,0 +1,276 @@
+import SwiftUI
+
+/// Apple TV-style browse layout: edge-to-edge full-bleed hero banner + 2-column poster grid.
+struct PicksLibraryGridView: View {
+    @Environment(AppModel.self) private var model
+    let titles: [MediaTitle]
+    let audience: WatchingAudience
+    @Binding var searchText: String
+    let onSelectTitle: (MediaTitle) -> Void
+    let onMatched: (MediaTitle) -> Void
+
+    private let columns = [
+        GridItem(.flexible(), spacing: 10),
+        GridItem(.flexible(), spacing: 10)
+    ]
+
+    private var trimmedSearch: String {
+        searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var displayedTitles: [MediaTitle] {
+        guard !trimmedSearch.isEmpty else { return titles }
+        var seen: Set<MediaTitle.ID> = []
+        let localMatches = titles.filter {
+            $0.title.localizedCaseInsensitiveContains(trimmedSearch)
+                || $0.genres.contains { $0.localizedCaseInsensitiveContains(trimmedSearch) }
+                || $0.providers.contains { $0.name.localizedCaseInsensitiveContains(trimmedSearch) }
+        }
+        return (model.catalogSearchResults + localMatches).filter { seen.insert($0.id).inserted }
+    }
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                if trimmedSearch.isEmpty, let hero = displayedTitles.first {
+                    heroBanner(for: hero)
+                } else {
+                    Color.clear.frame(height: 108)
+                }
+
+                VStack(alignment: .leading, spacing: 14) {
+                    searchField
+
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(sectionHeading)
+                            .font(.title3.weight(.bold))
+                            .foregroundStyle(.white)
+                        Spacer()
+                        Text("\(gridTitles.count) titles")
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                    }
+
+                    if gridTitles.isEmpty {
+                        ContentUnavailableView(
+                            trimmedSearch.isEmpty ? "No matching picks" : "No results for “\(trimmedSearch)”",
+                            systemImage: "film.stack",
+                            description: Text("Try clearing a filter or searching another title.")
+                        )
+                        .padding(.vertical, 32)
+                    } else {
+                        LazyVGrid(columns: columns, spacing: 10) {
+                            ForEach(gridTitles) { title in
+                                gridTile(for: title)
+                                    .task {
+                                        if trimmedSearch.isEmpty,
+                                           title.id == gridTitles.last?.id,
+                                           model.hasMoreDiscoveryCatalogTitles {
+                                            await model.loadMoreDiscoveryCatalog()
+                                        }
+                                    }
+                            }
+                        }
+                    }
+                }
+                .padding(.horizontal, 14)
+                .padding(.top, 10)
+                .padding(.bottom, 108)
+            }
+        }
+        .background(Color.black)
+        .ignoresSafeArea(edges: .top)
+        .scrollDismissesKeyboard(.interactively)
+        .accessibilityIdentifier("picks.library-grid")
+    }
+
+    private var sectionHeading: String {
+        if !trimmedSearch.isEmpty { return "Search results" }
+        switch audience {
+        case .couple: return "Browse for Us"
+        case .circle: return "Circle Library"
+        case .solo: return "All Picks"
+        }
+    }
+
+    private var gridTitles: [MediaTitle] {
+        guard trimmedSearch.isEmpty else { return displayedTitles }
+        return Array(displayedTitles.dropFirst())
+    }
+
+    private func heroBanner(for title: MediaTitle) -> some View {
+        Button {
+            onSelectTitle(title)
+        } label: {
+            ZStack(alignment: .bottomLeading) {
+                BackdropArtwork(title: title, cornerRadius: 0)
+                    .frame(height: 410)
+                    .frame(maxWidth: .infinity)
+
+                LinearGradient(
+                    stops: [
+                        .init(color: .black.opacity(0.5), location: 0),
+                        .init(color: .black.opacity(0.05), location: 0.28),
+                        .init(color: .black.opacity(0.55), location: 0.72),
+                        .init(color: .black, location: 1)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(heroKicker.uppercased())
+                        .font(.caption2.weight(.bold))
+                        .tracking(0.8)
+                        .foregroundStyle(.white.opacity(0.75))
+
+                    Text(title.title)
+                        .font(.system(size: 32, weight: .heavy))
+                        .foregroundStyle(.white)
+                        .lineLimit(2)
+
+                    Text(heroSubtitle(for: title))
+                        .font(.subheadline)
+                        .foregroundStyle(.white.opacity(0.75))
+                        .lineLimit(1)
+                }
+                .padding(.horizontal, 18)
+                .padding(.bottom, 18)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("picks.grid-hero")
+    }
+
+    private var heroKicker: String {
+        switch audience {
+        case .couple: "Top pick for us"
+        case .circle: "Top pick for your circle"
+        case .solo: "Top pick tonight"
+        }
+    }
+
+    private func heroSubtitle(for title: MediaTitle) -> String {
+        var parts: [String] = []
+        if let provider = title.providers.first { parts.append(provider.name) }
+        if let genre = title.genres.first { parts.append(genre) }
+        parts.append("\(title.runtimeMinutes)m")
+        parts.append("★ \(title.rating.formatted(.number.precision(.fractionLength(1))))")
+        return parts.joined(separator: " · ")
+    }
+
+    private var searchField: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            TextField("Search shows, movies, genres", text: $searchText)
+                .textFieldStyle(.plain)
+                .foregroundStyle(.white)
+                .submitLabel(.search)
+                .accessibilityIdentifier("picks.grid-search")
+            if !searchText.isEmpty {
+                Button {
+                    searchText = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 12)
+        .frame(height: 40)
+        .background(Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    private func gridTile(for title: MediaTitle) -> some View {
+        let board = model.suggestionVoteBoard
+        let isLiked = board.myChoice(for: title.id) == .like
+        let otherLiked = audience != .solo && !board.otherLikedMemberIDs(for: title.id).isEmpty
+        return PicksGridTile(
+            title: title,
+            isLiked: isLiked,
+            partnerInitials: otherLiked ? model.primaryPartner.map { AppAccessibility.displayedInitials($0.initials) } : nil,
+            onSelect: { onSelectTitle(title) },
+            onToggleLike: {
+                if isLiked {
+                    model.clearSuggestionVote(for: title.id)
+                } else {
+                    model.castSuggestionVote(.like, for: title)
+                    if otherLiked { onMatched(title) }
+                }
+            }
+        )
+    }
+}
+
+private struct PicksGridTile: View {
+    let title: MediaTitle
+    let isLiked: Bool
+    let partnerInitials: String?
+    let onSelect: () -> Void
+    let onToggleLike: () -> Void
+
+    var body: some View {
+        ZStack(alignment: .topTrailing) {
+            Button(action: onSelect) {
+                ZStack(alignment: .bottomLeading) {
+                    PosterArtwork(title: title, cornerRadius: 14, showsBorder: false)
+                        .aspectRatio(2 / 3, contentMode: .fit)
+
+                    LinearGradient(
+                        colors: [.clear, .black.opacity(0.92)],
+                        startPoint: .center,
+                        endPoint: .bottom
+                    )
+                    .clipShape(.rect(cornerRadius: 14))
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(title.title)
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(.white)
+                            .lineLimit(2)
+                        Text(tileSubtitle)
+                            .font(.caption2)
+                            .foregroundStyle(.white.opacity(0.7))
+                            .lineLimit(1)
+                    }
+                    .padding(10)
+                }
+            }
+            .buttonStyle(.plain)
+
+            if let partnerInitials {
+                Text(partnerInitials)
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 24, height: 24)
+                    .background(Color.pink.gradient, in: Circle())
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
+                    .padding(8)
+                    .allowsHitTesting(false)
+            }
+
+            Button(action: onToggleLike) {
+                Image(systemName: isLiked ? "heart.fill" : "heart")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(isLiked ? .black : .white)
+                    .frame(width: 30, height: 30)
+                    .background(isLiked ? Color.green : Color.black.opacity(0.55), in: Circle())
+            }
+            .buttonStyle(.plain)
+            .padding(8)
+            .accessibilityLabel(isLiked ? "Remove like for \(title.title)" : "Like \(title.title)")
+        }
+        .accessibilityIdentifier("picks.grid-tile.\(title.id)")
+    }
+
+    private var tileSubtitle: String {
+        if let provider = title.providers.first {
+            return "\(provider.name) · \(title.runtimeMinutes)m"
+        }
+        return "\(title.runtimeMinutes)m"
+    }
+}

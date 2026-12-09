@@ -1,69 +1,63 @@
 import SwiftUI
 
-/// The front door: say what you feel like watching, or vote on today's three picks.
-/// Votes are shared with a connected partner, so a suggestion can be settled together.
+/// Dedicated AI Agent tab for conversational show and movie suggestions tailored to Us, Circle, or Solo.
 struct ChatHomeView: View {
     @Environment(AppModel.self) private var model
+    @Binding var audience: WatchingAudience
     @State private var conversation = DiscoveryConversation()
-    @State private var starterCards: [DiscoveryAssistantMatch] = []
     @State private var prompt = ""
     @State private var voice = VoiceSearchTranscriber()
+    @State private var selectedTitle: MediaTitle?
     @FocusState private var isPromptFocused: Bool
 
     private static let bottomAnchor = "chat.bottom-anchor"
 
-    private let examples = [
-        "A funny show under 60 minutes",
-        "A top-rated movie for date night",
-        "Something new we would both like"
-    ]
-
-    private var partnerName: String? {
-        model.sharedSpace.members.first { !$0.isCurrentUser }?.name
+    init(audience: Binding<WatchingAudience> = .constant(.couple)) {
+        _audience = audience
     }
+
+    private let prompts = [
+        "Something funny under 40 minutes for date night",
+        "Mind-bending sci-fi like Severance",
+        "A top-rated show we would both like"
+    ]
 
     var body: some View {
         NavigationStack {
             ZStack {
-                AmbientBackdrop()
+                Color.black.ignoresSafeArea()
 
                 ScrollViewReader { proxy in
                     ScrollView {
-                        LazyVStack(alignment: .leading, spacing: 20) {
+                        LazyVStack(alignment: .leading, spacing: 18) {
                             if conversation.turns.isEmpty {
-                                starterSection
-                            }
-                            ChatPartnerVotesSection(
-                                board: model.suggestionVoteBoard,
-                                partnerName: partnerName,
-                                titleLookup: model.mediaTitle(withID:),
-                                onVote: vote
-                            )
-                            ForEach(conversation.turns) { turn in
-                                ChatTurnView(
-                                    turn: turn,
-                                    board: model.suggestionVoteBoard,
-                                    partnerName: partnerName,
-                                    onVote: vote
-                                )
+                                emptyState
+                            } else {
+                                ForEach(conversation.turns) { turn in
+                                    agentTurn(turn)
+                                }
                             }
                             Color.clear
                                 .frame(height: 1)
                                 .id(Self.bottomAnchor)
                         }
-                        .padding(.horizontal, AppTheme.horizontalPadding)
-                        .padding(.top, 16)
-                        .padding(.bottom, 28)
+                        .padding(.horizontal, 18)
+                        .padding(.top, 12)
+                        .padding(.bottom, 20)
                     }
+                    .scrollDismissesKeyboard(.interactively)
                     .accessibilityIdentifier("chat.scroll")
                     .onChange(of: conversation.turns.count) {
                         withAnimation { proxy.scrollTo(Self.bottomAnchor, anchor: .bottom) }
                     }
                 }
             }
-            .navigationTitle("Chat")
-            .navigationBarTitleDisplayMode(.large)
+            .navigationTitle("Agent")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    AudienceMenuButton(audience: $audience)
+                }
                 if !conversation.turns.isEmpty {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button("New chat", systemImage: "square.and.pencil") {
@@ -73,7 +67,7 @@ struct ChatHomeView: View {
                     }
                 }
             }
-            .navigationDestination(for: MediaTitle.self) { title in
+            .navigationDestination(item: $selectedTitle) { title in
                 MediaDetailView(titleID: title.id)
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -91,57 +85,123 @@ struct ChatHomeView: View {
             .onDisappear {
                 voice.stopRecording()
             }
-            .task(id: model.discoverableTitles.count) {
-                starterCards = DailySuggestionPicker.stable(
-                    current: starterCards,
-                    fresh: model.dailySuggestionCards
-                )
-            }
         }
     }
 
-    private var starterSection: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(starterCards.isEmpty ? "What should we watch?" : "Three picks for today")
-                    .font(.title2.weight(.bold))
-                Text(starterSubtitle)
+    private var emptyState: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("What are we watching?")
+                    .font(.title.weight(.bold))
+                    .foregroundStyle(.white)
+                Text(emptySubtitle)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
-            .accessibilityElement(children: .combine)
+            .padding(.top, 36)
 
-            ForEach(starterCards) { match in
-                SuggestionCard(
-                    match: match,
-                    board: model.suggestionVoteBoard,
-                    partnerName: partnerName,
-                    onVote: { vote($0, for: match.title) }
-                )
+            VStack(spacing: 10) {
+                ForEach(prompts, id: \.self) { suggestion in
+                    Button {
+                        ask(suggestion)
+                    } label: {
+                        HStack {
+                            Text(suggestion)
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(.white.opacity(0.92))
+                                .multilineTextAlignment(.leading)
+                            Spacer(minLength: 8)
+                            Image(systemName: "arrow.right")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 14)
+                        .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 16))
+                    }
+                    .buttonStyle(.plain)
+                }
             }
+        }
+    }
 
-            HorizontalShelf(showsIndicators: false) {
-                LazyHStack(spacing: 10) {
-                    ForEach(examples, id: \.self) { example in
-                        Button(example) { ask(example) }
-                            .adaptiveGlassButton()
+    private var emptySubtitle: String {
+        switch audience {
+        case .couple:
+            let name = model.primaryPartner?.name ?? "your partner"
+            return "Tell me the mood for you & \(name). I’ll pick from your streaming services and shared taste."
+        case .circle:
+            return "Tell me the vibe for your close circle and I’ll find picks with the highest overlap."
+        case .solo:
+            return "Tell me a mood, genre, or runtime and I’ll curate from your subscriptions."
+        }
+    }
+
+    private func agentTurn(_ turn: DiscoveryConversationTurn) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(turn.prompt)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(.black)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .background(.white, in: RoundedRectangle(cornerRadius: 18))
+                .frame(maxWidth: .infinity, alignment: .trailing)
+
+            Text(turn.response.summary)
+                .font(.subheadline)
+                .foregroundStyle(.white.opacity(0.85))
+                .accessibilityIdentifier("chat.reply.\(turn.id)")
+
+            if !turn.response.matches.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 10) {
+                        ForEach(turn.response.matches) { match in
+                            agentPosterCard(match)
+                        }
                     }
                 }
             }
-            .accessibilityLabel("Example requests")
         }
     }
 
-    private var starterSubtitle: String {
-        if let partnerName {
-            "Vote yes, maybe or pass. \(partnerName) sees your votes, and you will see when you both say yes."
-        } else {
-            "Vote yes, maybe or pass, or tell me a mood, genre or runtime."
+    private func agentPosterCard(_ match: DiscoveryAssistantMatch) -> some View {
+        Button {
+            selectedTitle = match.title
+        } label: {
+            ZStack(alignment: .bottomLeading) {
+                PosterArtwork(title: match.title, cornerRadius: 14, showsBorder: false)
+                    .frame(width: 132, height: 192)
+
+                LinearGradient(
+                    colors: [.clear, .black.opacity(0.94)],
+                    startPoint: .center,
+                    endPoint: .bottom
+                )
+                .clipShape(.rect(cornerRadius: 14))
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(match.title.title)
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(.white)
+                        .lineLimit(2)
+                    Text(posterMeta(for: match.title))
+                        .font(.caption2)
+                        .foregroundStyle(.white.opacity(0.7))
+                        .lineLimit(1)
+                }
+                .padding(10)
+            }
+            .frame(width: 132, height: 192)
         }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("suggestion.card.\(match.title.id)")
     }
 
-    private func vote(_ choice: SuggestionVoteChoice, for title: MediaTitle) {
-        model.castSuggestionVote(choice, for: title)
+    private func posterMeta(for title: MediaTitle) -> String {
+        if let provider = title.providers.first {
+            return "\(provider.name) · \(title.runtimeMinutes)m"
+        }
+        return "\(title.runtimeMinutes)m"
     }
 
     private func submit() {
@@ -155,11 +215,14 @@ struct ChatHomeView: View {
         var seenIDs: Set<MediaTitle.ID> = []
         let candidates = (model.discoverableTitles + model.catalogSearchResults)
             .filter { seenIDs.insert($0.id).inserted }
+        let enrichedPrompt = audience.prefersSharedTastes
+            ? "\(request) together"
+            : request
         conversation.ask(
-            request,
+            enrichedPrompt,
             titles: candidates,
             selectedProviderIDs: model.selectedProviderIDs,
-            tasteProfiles: model.sharedSpace.tasteProfiles ?? []
+            tasteProfiles: audience.prefersSharedTastes ? (model.sharedSpace.tasteProfiles ?? []) : []
         )
         prompt = ""
         isPromptFocused = false
