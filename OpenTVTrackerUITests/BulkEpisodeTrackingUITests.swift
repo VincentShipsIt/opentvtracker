@@ -82,10 +82,12 @@ final class BulkEpisodeTrackingUITests: XCTestCase {
         upNextTitle.tap()
         let season = app.buttons["season.1"]
         scrollToElement(season)
+        let frameBeforeTap = season.frame
         season.tap()
         XCTAssertTrue(
             app.staticTexts["0 watched"].waitForExistence(timeout: 5),
-            "Season screen did not open. Hierarchy:\n\(String(app.debugDescription.prefix(6000)))"
+            "Season screen did not open. season.1 was at \(frameBeforeTap) in a \(app.windows.firstMatch.frame) window. "
+                + "Labelled elements:\n\(labelledElementSummary())"
         )
     }
 
@@ -110,6 +112,14 @@ final class BulkEpisodeTrackingUITests: XCTestCase {
             }
         }
         XCTAssertTrue(element.isHittable)
+    }
+
+    /// Only the elements a person could identify, so the failure message stays readable.
+    private func labelledElementSummary() -> String {
+        let lines = app.debugDescription.split(separator: "\n").filter {
+            $0.contains("identifier:") || $0.contains("label:")
+        }
+        return String(lines.joined(separator: "\n").prefix(7000))
     }
 
     private func attachScreenshot(named name: String) {

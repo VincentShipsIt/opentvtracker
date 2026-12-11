@@ -157,12 +157,20 @@ final class CoreJourneySmokeUITests: XCTestCase {
     func openFirstEpisodeFromDetails() {
         let season = app.buttons["season.1"]
         scrollToElement(season)
+        let frameBeforeTap = season.frame
         season.tap()
 
         let episode = app.buttons["episode.1"]
+        func labelledSummary() -> String {
+            let lines = app.debugDescription.split(separator: "\n").filter {
+                $0.contains("identifier:") || $0.contains("label:")
+            }
+            return String(lines.joined(separator: "\n").prefix(7000))
+        }
         XCTAssertTrue(
             episode.waitForExistence(timeout: 5),
-            "Season screen did not open. Hierarchy:\n\(String(app.debugDescription.prefix(6000)))"
+            "Season screen did not open. season.1 was at \(frameBeforeTap) in a \(app.windows.firstMatch.frame) window. "
+                + "Labelled elements:\n\(labelledSummary())"
         )
         episode.tap()
     }
