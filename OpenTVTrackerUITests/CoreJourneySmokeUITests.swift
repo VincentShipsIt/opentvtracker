@@ -160,7 +160,10 @@ final class CoreJourneySmokeUITests: XCTestCase {
         season.tap()
 
         let episode = app.buttons["episode.1"]
-        assertExists(episode)
+        XCTAssertTrue(
+            episode.waitForExistence(timeout: 5),
+            "Season screen did not open. Hierarchy:\n\(String(app.debugDescription.prefix(6000)))"
+        )
         episode.tap()
     }
 
@@ -180,9 +183,25 @@ final class CoreJourneySmokeUITests: XCTestCase {
         diary.tap()
     }
 
+    /// Scrolls until the element sits in the middle band of the screen, clear of the
+    /// translucent navigation bar and the tab bar, so a tap cannot land on either. The
+    /// full-bleed detail hero scrolls under both, and `isHittable` alone passes at the edge.
     func scrollToElement(_ element: XCUIElement) {
-        for _ in 0..<10 where !element.isHittable {
-            app.swipeUp()
+        let screenHeight = app.windows.firstMatch.frame.height
+        var previousMidY = CGFloat.nan
+        for _ in 0..<14 {
+            let midY = element.frame.midY
+            // The list stopped moving (end of content): settle for whatever is hittable.
+            if midY == previousMidY { break }
+            previousMidY = midY
+            if element.exists, element.isHittable, midY > screenHeight * 0.30, midY < screenHeight * 0.70 {
+                return
+            }
+            if element.exists, element.isHittable, midY <= screenHeight * 0.30 {
+                app.swipeDown(velocity: .slow)
+            } else {
+                app.swipeUp(velocity: .slow)
+            }
         }
         XCTAssertTrue(element.isHittable, "Expected \(element) to become hittable")
     }

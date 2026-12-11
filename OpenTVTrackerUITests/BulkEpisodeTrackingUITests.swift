@@ -83,12 +83,31 @@ final class BulkEpisodeTrackingUITests: XCTestCase {
         let season = app.buttons["season.1"]
         scrollToElement(season)
         season.tap()
-        XCTAssertTrue(app.staticTexts["0 watched"].waitForExistence(timeout: 3))
+        XCTAssertTrue(
+            app.staticTexts["0 watched"].waitForExistence(timeout: 5),
+            "Season screen did not open. Hierarchy:\n\(String(app.debugDescription.prefix(6000)))"
+        )
     }
 
+    /// Scrolls until the element sits in the middle band of the screen, clear of the
+    /// translucent navigation bar and the tab bar, so a tap cannot land on either. The
+    /// full-bleed detail hero scrolls under both, and `isHittable` alone passes at the edge.
     private func scrollToElement(_ element: XCUIElement) {
-        for _ in 0..<8 where !element.isHittable {
-            app.swipeUp()
+        let screenHeight = app.windows.firstMatch.frame.height
+        var previousMidY = CGFloat.nan
+        for _ in 0..<12 {
+            let midY = element.frame.midY
+            // The list stopped moving (end of content): settle for whatever is hittable.
+            if midY == previousMidY { break }
+            previousMidY = midY
+            if element.exists, element.isHittable, midY > screenHeight * 0.30, midY < screenHeight * 0.70 {
+                return
+            }
+            if element.exists, element.isHittable, midY <= screenHeight * 0.30 {
+                app.swipeDown(velocity: .slow)
+            } else {
+                app.swipeUp(velocity: .slow)
+            }
         }
         XCTAssertTrue(element.isHittable)
     }
