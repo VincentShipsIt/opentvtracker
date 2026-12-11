@@ -192,7 +192,7 @@ final class CoreJourneySmokeUITests: XCTestCase {
         for _ in 0..<14 {
             let midY = element.frame.midY
             // The list stopped moving (end of content): settle for whatever is hittable.
-            if midY == previousMidY { break }
+            if element.exists, midY == previousMidY { break }
             previousMidY = midY
             if element.exists, element.isHittable, midY > screenHeight * 0.30, midY < screenHeight * 0.70 {
                 return
