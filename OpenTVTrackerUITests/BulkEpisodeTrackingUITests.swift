@@ -82,15 +82,44 @@ final class BulkEpisodeTrackingUITests: XCTestCase {
         upNextTitle.tap()
         let season = app.buttons["season.1"]
         scrollToElement(season)
+        let frameBeforeTap = season.frame
         season.tap()
-        XCTAssertTrue(app.staticTexts["0 watched"].waitForExistence(timeout: 3))
+        XCTAssertTrue(
+            app.staticTexts["0 watched"].waitForExistence(timeout: 5),
+            "Season screen did not open. season.1 was at \(frameBeforeTap) in a \(app.windows.firstMatch.frame) window. "
+                + "Labelled elements:\n\(labelledElementSummary())"
+        )
     }
 
+    /// Scrolls until the element sits in the middle band of the screen, clear of the
+    /// translucent navigation bar and the tab bar, so a tap cannot land on either. The
+    /// full-bleed detail hero scrolls under both, and `isHittable` alone passes at the edge.
     private func scrollToElement(_ element: XCUIElement) {
-        for _ in 0..<8 where !element.isHittable {
-            app.swipeUp()
+        let screenHeight = app.windows.firstMatch.frame.height
+        var previousMidY = CGFloat.nan
+        for _ in 0..<12 {
+            let midY = element.frame.midY
+            // The list stopped moving (end of content): settle for whatever is hittable.
+            if element.exists, midY == previousMidY { break }
+            previousMidY = midY
+            if element.exists, element.isHittable, midY > screenHeight * 0.30, midY < screenHeight * 0.70 {
+                return
+            }
+            if element.exists, element.isHittable, midY <= screenHeight * 0.30 {
+                app.swipeDown(velocity: .slow)
+            } else {
+                app.swipeUp(velocity: .slow)
+            }
         }
         XCTAssertTrue(element.isHittable)
+    }
+
+    /// Only the elements a person could identify, so the failure message stays readable.
+    private func labelledElementSummary() -> String {
+        let lines = app.debugDescription.split(separator: "\n").filter {
+            $0.contains("identifier:") || $0.contains("label:")
+        }
+        return String(lines.joined(separator: "\n").prefix(7000))
     }
 
     private func attachScreenshot(named name: String) {
