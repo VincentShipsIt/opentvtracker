@@ -82,7 +82,12 @@ extension AppModel {
         syncSharedStateSoon()
     }
 
-    func setSharedMembershipState(_ state: SharedMembershipState) {
+    func setSharedMembershipState(
+        _ state: SharedMembershipState,
+        schedulePurge: (CloudDatabaseScope) -> Void = { scope in
+            Task { await CloudKitSyncCoordinator.shared.purge(scope: scope) }
+        }
+    ) {
         let wasOwner = sharedSpace.isCurrentUserShareOwner != false
         sharedSpace.membershipState = state
         sharedSpace.isCloudSharingEnabled = state == .pending || state == .accepted
@@ -95,11 +100,7 @@ extension AppModel {
         if sharedSpace.isCloudSharingEnabled {
             syncSharedStateSoon()
         } else {
-            Task {
-                await CloudKitSyncCoordinator.shared.purge(
-                    scope: wasOwner ? .privateDatabase : .sharedDatabase
-                )
-            }
+            schedulePurge(wasOwner ? .privateDatabase : .sharedDatabase)
         }
     }
 
