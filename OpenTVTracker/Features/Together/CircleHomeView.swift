@@ -6,7 +6,7 @@ struct CircleHomeView: View {
     @Binding var audience: WatchingAudience
     let sharingService: any PartnerSharingProviding
 
-    @State private var selectedTitle: MediaTitle?
+    @State private var path = NavigationPath()
     @State private var showsInvite = false
 
     private var matchedTitles: [MediaTitle] {
@@ -18,7 +18,7 @@ struct CircleHomeView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 26) {
                     if model.togetherConnectionPhase != .connected {
@@ -66,7 +66,7 @@ struct CircleHomeView: View {
                     .accessibilityIdentifier("circle.invite")
                 }
             }
-            .navigationDestination(item: $selectedTitle) { title in
+            .navigationDestination(for: MediaTitle.self) { title in
                 MediaDetailView(titleID: title.id)
             }
             .sheet(isPresented: $showsInvite) {
@@ -121,7 +121,7 @@ struct CircleHomeView: View {
                 HStack(spacing: 10) {
                     ForEach(titles) { item in
                         Button {
-                            selectedTitle = item
+                            path.append(item)
                         } label: {
                             ZStack(alignment: .bottomLeading) {
                                 PosterArtwork(title: item, cornerRadius: 14, showsBorder: false)
@@ -184,7 +184,7 @@ struct CircleHomeView: View {
 
     private func dropRow(drop: CircleDrop, title: MediaTitle) -> some View {
         Button {
-            selectedTitle = title
+            path.append(title)
         } label: {
             HStack(spacing: 12) {
                 PosterArtwork(title: title, cornerRadius: 10, showsBorder: false)
