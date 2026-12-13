@@ -180,8 +180,11 @@ final class SharedSuggestionVotesTests: XCTestCase {
             let title = try XCTUnwrap(model.titles.first)
             model.castSuggestionVote(.like, for: title)
 
-            model.setSharedMembershipState(state)
+            model.sharedSpace.isCurrentUserShareOwner = state == .revoked
+            var scheduledPurges: [CloudDatabaseScope] = []
+            model.setSharedMembershipState(state) { scheduledPurges.append($0) }
 
+            XCTAssertEqual(scheduledPurges, [state == .revoked ? .privateDatabase : .sharedDatabase])
             XCTAssertNil(model.sharedSpace.suggestionVotes, "\(state) should clear votes")
         }
     }
