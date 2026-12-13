@@ -36,12 +36,35 @@ jobs:
           -disableAutomaticPackageResolution
       - name: Validate privacy manifest
         run: plutil -lint OpenTVTracker/Resources/PrivacyInfo.xcprivacy
+      - name: Create and boot test simulator
+        id: simulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          device_type=com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro
+          runtime="$(xcrun simctl list runtimes -j | jq -r --arg type "$device_type" '
+            [.runtimes[] | select(.isAvailable and .platform == "iOS"
+              and (.version | startswith("26."))
+              and any(.supportedDeviceTypes[]?; .identifier == $type))]
+            | max_by(.version | split(".") | map(tonumber))
+            | .identifier // empty
+          ')"
+          if [[ -z "$runtime" ]]; then
+            echo "::error::No available iOS 26 runtime supports iPhone 17 Pro."
+            xcrun simctl list runtimes
+            exit 1
+          fi
+          udid="$(xcrun simctl create "OpenTV CI $GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" "$device_type" "$runtime")"
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+          xcrun simctl bootstatus "$udid" -b
       - name: Build and test
+        env:
+          SIMULATOR_ID: ${{ steps.simulator.outputs.udid }}
         run: >-
           xcodebuild test
           -project OpenTVTracker.xcodeproj
           -scheme OpenTVTracker
-          -destination 'platform=iOS Simulator,name=iPhone 17 Pro,OS=latest'
+          -destination "platform=iOS Simulator,id=$SIMULATOR_ID"
           -derivedDataPath "$RUNNER_TEMP/DerivedData"
           -clonedSourcePackagesDirPath "$RUNNER_TEMP/SourcePackages"
           -onlyUsePackageVersionsFromResolvedFile
@@ -57,3 +80,8 @@ jobs:
           path: ${{ runner.temp }}/OpenTVTrackerTests.xcresult
           if-no-files-found: ignore
           retention-days: 7
+      - name: Remove test simulator
+        if: always() && steps.simulator.outputs.udid != ''
+        env:
+          SIMULATOR_ID: ${{ steps.simulator.outputs.udid }}
+        run: xcrun simctl delete "$SIMULATOR_ID"
