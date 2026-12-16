@@ -7,7 +7,7 @@ struct PartnerSetupHero: View {
     @Binding var presentedSheet: TogetherSheet?
 
     var body: some View {
-        GlassSurface(tint: .pink) {
+        ContentPanel {
             VStack(alignment: .leading, spacing: 20) {
                 Image(systemName: heroSymbol)
                     .font(.system(.largeTitle, design: .rounded, weight: .bold))
@@ -43,7 +43,7 @@ struct PartnerSetupHero: View {
                         .frame(maxWidth: .infinity)
                 }
                 .controlSize(.large)
-                .adaptiveGlassButton(prominent: true)
+                .actionButton(prominent: true)
                 .accessibilityIdentifier("together.invite-partner")
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -143,7 +143,7 @@ struct TogetherSpaceHeader: View {
     @Binding var presentedSheet: TogetherSheet?
 
     var body: some View {
-        GlassSurface(tint: .pink) {
+        ContentPanel {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .top, spacing: 12) {
                     VStack(alignment: .leading, spacing: 5) {
@@ -172,7 +172,7 @@ struct TogetherSpaceHeader: View {
                     Label("Manage private sharing", systemImage: "person.2.badge.gearshape")
                         .frame(maxWidth: .infinity)
                 }
-                .adaptiveGlassButton()
+                .actionButton()
                 .accessibilityIdentifier("together.manage-sharing")
             }
             .padding(18)
@@ -213,9 +213,6 @@ private struct SharingStatusStyle {
 
 private struct TogetherMemberStack: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    // The avatar fill is a gradient, and `ShapeStyle.tint` cannot produce one, so this
-    // reads the space directly rather than inheriting the tint like every other control.
-    @Environment(\.appSpaceMode) private var spaceMode
     @ScaledMetric(relativeTo: .caption2) private var avatarSize: CGFloat = 38
     let members: [SpaceMember]
 
@@ -227,7 +224,7 @@ private struct TogetherMemberStack: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                     .frame(width: avatarSize, height: avatarSize)
-                    .background(spaceMode.accent.gradient, in: Circle())
+                    .background(Color(white: 0.2), in: Circle())
                     .foregroundStyle(.white)
                     .overlay { Circle().stroke(.background, lineWidth: 2) }
                     .accessibilityLabel(member.name)

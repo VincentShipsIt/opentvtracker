@@ -21,15 +21,6 @@ struct FirstRunHeader: View {
     }
 }
 
-/// Floating glass controls, not a bar.
-///
-/// This used to paint `.ultraThinMaterial` behind a full-width strip that sat as a
-/// layout sibling *below* a bounded `ScrollView` — so nothing ever passed underneath
-/// it, the material had no content to refract, and it composited as a flat grey slab
-/// across the bottom of an otherwise glass app. The fix is structural, not cosmetic:
-/// `FirstRunView` hangs this off `.safeAreaInset(edge: .bottom)` so content scrolls
-/// beneath it, and the buttons' own `.glass` styles are the only surface. The system's
-/// scroll edge effect softens the hand-off where content passes under.
 struct FirstRunFooter: View {
     let step: FirstRunStep
     let selectedTitleCount: Int
@@ -41,7 +32,7 @@ struct FirstRunFooter: View {
             if step == .titles, selectedTitleCount < 2 {
                 // Floating over live content, so this needs a surface of its own —
                 // secondary footnote text alone would sit unreadable on top of posters.
-                GlassSurface(cornerRadius: AppTheme.compactRadius) {
+                ContentPanel(cornerRadius: AppTheme.compactRadius) {
                     Text("Add \(2 - selectedTitleCount) more, or continue and discover titles later.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
@@ -51,33 +42,35 @@ struct FirstRunFooter: View {
                 }
             }
 
-            GlassEffectContainer(spacing: 12) {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 12) {
-                        actionButtons
-                    }
-                    VStack(spacing: 10) {
-                        actionButtons
-                    }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) {
+                    actionButtons
+                }
+                VStack(spacing: 10) {
+                    actionButtons
                 }
             }
         }
         .padding(.horizontal, AppTheme.horizontalPadding)
         .padding(.vertical, 14)
+        .background(Color.black)
     }
 
     @ViewBuilder
     private var actionButtons: some View {
         if step != .services {
-            Button("Back", action: onBack)
-                .frame(maxWidth: .infinity)
-                .adaptiveGlassButton()
+            Button(action: onBack) {
+                Text("Back").frame(maxWidth: .infinity)
+            }
+            .actionButton()
         }
 
-        Button(step == .partner ? "Finish setup" : "Continue", action: onContinue)
-            .frame(maxWidth: .infinity)
-            .adaptiveGlassButton(prominent: true)
-            .accessibilityIdentifier("first-run.continue")
+        Button(action: onContinue) {
+            Text(step == .partner ? "Finish setup" : "Continue")
+                .frame(maxWidth: .infinity)
+        }
+        .actionButton(prominent: true)
+        .accessibilityIdentifier("first-run.continue")
     }
 }
 
@@ -140,7 +133,7 @@ struct FirstRunSearchField: View {
 
 struct FirstRunSearchPrompt: View {
     var body: some View {
-        GlassSurface(cornerRadius: AppTheme.compactRadius) {
+        ContentPanel(cornerRadius: AppTheme.compactRadius) {
             ContentUnavailableView(
                 "Build your starting queue",
                 systemImage: "sparkles.tv",
@@ -156,7 +149,7 @@ struct FirstRunCatalogError: View {
     let retry: () -> Void
 
     var body: some View {
-        GlassSurface(cornerRadius: AppTheme.compactRadius, tint: .orange) {
+        ContentPanel(cornerRadius: AppTheme.compactRadius) {
             VStack(spacing: 14) {
                 ContentUnavailableView(
                     "Catalog unavailable",
@@ -164,7 +157,7 @@ struct FirstRunCatalogError: View {
                     description: Text(message)
                 )
                 Button("Try again", systemImage: "arrow.clockwise", action: retry)
-                    .adaptiveGlassButton(prominent: true)
+                    .actionButton(prominent: true)
                 Text("Your local library still works, and you can add titles from Discover later.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
@@ -182,7 +175,7 @@ struct FirstRunTitleRow: View {
     let action: () -> Void
 
     var body: some View {
-        GlassSurface(cornerRadius: AppTheme.compactRadius) {
+        ContentPanel(cornerRadius: AppTheme.compactRadius) {
             Group {
                 if dynamicTypeSize.isAccessibilitySize {
                     VStack(alignment: .leading, spacing: 12) {

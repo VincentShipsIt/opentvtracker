@@ -6,7 +6,7 @@ struct UpNextHomeView: View {
     @Binding var audience: WatchingAudience
     @Binding var selectedTab: AppTab
 
-    @State private var selectedTitle: MediaTitle?
+    @State private var path = NavigationPath()
     @State private var showsSettings = false
     @State private var showsFullLibrary = false
 
@@ -26,7 +26,7 @@ struct UpNextHomeView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 24) {
                     continueWatchingSection
@@ -46,6 +46,7 @@ struct UpNextHomeView: View {
                 ToolbarItem(placement: .topBarLeading) {
                     AudienceMenuButton(audience: $audience)
                 }
+                .sharedBackgroundVisibility(.hidden)
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     Button("Library", systemImage: "rectangle.stack") {
                         showsFullLibrary = true
@@ -58,7 +59,7 @@ struct UpNextHomeView: View {
                     .accessibilityIdentifier("upnext.settings")
                 }
             }
-            .navigationDestination(item: $selectedTitle) { title in
+            .navigationDestination(for: MediaTitle.self) { title in
                 MediaDetailView(titleID: title.id)
             }
             .sheet(isPresented: $showsSettings) {
@@ -88,7 +89,7 @@ struct UpNextHomeView: View {
                     Button("Browse Picks") {
                         selectedTab = .picks
                     }
-                    .adaptiveGlassButton(prominent: true)
+                    .actionButton(prominent: true)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(24)
@@ -106,7 +107,7 @@ struct UpNextHomeView: View {
             title: title,
             subtitle: continueSubtitle(for: title),
             isLead: isLead,
-            onOpen: { selectedTitle = title },
+            onOpen: { path.append(title) },
             onMarkNext: { model.markNextWatched(title.id) }
         )
     }
@@ -120,10 +121,10 @@ struct UpNextHomeView: View {
             LazyVGrid(columns: gridColumns, spacing: 10) {
                 ForEach(watchlistTitles) { title in
                     Button {
-                        selectedTitle = title
+                        path.append(title)
                     } label: {
                         ZStack(alignment: .bottomLeading) {
-                            PosterArtwork(title: title, cornerRadius: 14, showsBorder: false)
+                            PosterArtwork(title: title, cornerRadius: 14, artworkOnly: true)
                                 .aspectRatio(2 / 3, contentMode: .fit)
 
                             LinearGradient(

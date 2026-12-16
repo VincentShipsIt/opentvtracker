@@ -122,7 +122,7 @@ struct TodayRecoveryCard: View {
     let onOpenDiscover: () -> Void
 
     var body: some View {
-        GlassSurface(tint: .orange) {
+        ContentPanel {
             VStack(spacing: 14) {
                 ContentUnavailableView(title, systemImage: "sparkles.tv", description: Text(description))
 
@@ -145,11 +145,11 @@ struct TodayRecoveryCard: View {
     @ViewBuilder
     private var actionButtons: some View {
         Button("Manage services", systemImage: "slider.horizontal.3", action: onManageServices)
-            .adaptiveGlassButton(prominent: !hasSelectedServices)
+            .actionButton(prominent: !hasSelectedServices)
             .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
             .frame(maxWidth: .infinity)
         Button("Open Discover", systemImage: "magnifyingglass", action: onOpenDiscover)
-            .adaptiveGlassButton(prominent: hasSelectedServices)
+            .actionButton(prominent: hasSelectedServices)
             .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
             .frame(maxWidth: .infinity)
     }

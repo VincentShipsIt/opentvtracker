@@ -45,7 +45,6 @@ struct AppSettingsView: View {
                 Section {
                     NavigationLink {
                         ViewingDiaryView()
-                            .environment(\.appSpaceMode, .personal)
                     } label: {
                         Label("Viewing diary", systemImage: "book")
                     }
@@ -53,7 +52,6 @@ struct AppSettingsView: View {
 
                     NavigationLink {
                         ViewingAnalyticsView(scope: .personal)
-                            .environment(\.appSpaceMode, .personal)
                     } label: {
                         Label("Viewing statistics", systemImage: "chart.bar")
                     }

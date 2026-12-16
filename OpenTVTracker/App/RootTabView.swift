@@ -31,26 +31,10 @@ enum AppSpaceMode: String, CaseIterable, Hashable, Identifiable {
         case .shared: "person.2.fill"
         }
     }
-
-    var accent: Color {
-        switch self {
-        case .personal: .accentColor
-        case .shared: .pink
-        }
-    }
-
-    var ambientWash: Color {
-        switch self {
-        case .personal: .indigo
-        case .shared: .purple
-        }
-    }
 }
 
 extension EnvironmentValues {
     @Entry var partnerSharingService: any PartnerSharingProviding = PreviewPartnerSharingService()
-    @Entry var appSpaceMode: AppSpaceMode = .personal
-    @Entry var appSpaceModeSelection: Binding<AppSpaceMode>?
 }
 
 extension View {
@@ -89,7 +73,6 @@ struct RootTabView: View {
         }
         .tint(.white)
         .environment(\.partnerSharingService, partnerSharingService)
-        .environment(\.appSpaceMode, audience == .solo ? .personal : .shared)
         .fullScreenCover(isPresented: $presentsFirstRun) {
             FirstRunView(partnerSharingService: partnerSharingService)
         }

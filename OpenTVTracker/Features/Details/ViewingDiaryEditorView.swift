@@ -70,7 +70,7 @@ struct ViewingDiaryEditorView: View {
                 initialText: model.diaryNote(for: target) ?? ""
             )
         } label: {
-            GlassSurface(cornerRadius: AppTheme.compactRadius) {
+            ContentPanel(cornerRadius: AppTheme.compactRadius) {
                 HStack(spacing: 12) {
                     Image(systemName: model.diaryNote(for: target) == nil ? "note.text.badge.plus" : "note.text")
                         .font(.title3)
@@ -112,9 +112,9 @@ struct ViewingDiaryEditorView: View {
                 }
                 .frame(maxWidth: .infinity)
                 .controlSize(.large)
-                .adaptiveGlassButton(prominent: true)
+                .actionButton(prominent: true)
             } else {
-                GlassSurface(cornerRadius: AppTheme.compactRadius) {
+                ContentPanel(cornerRadius: AppTheme.compactRadius) {
                     LazyVStack(spacing: 0) {
                         ForEach(entries) { entry in
                             Button {
@@ -137,7 +137,7 @@ struct ViewingDiaryEditorView: View {
             }
             .frame(maxWidth: .infinity)
             .controlSize(.large)
-            .adaptiveGlassButton()
+            .actionButton()
         }
     }
 
@@ -162,7 +162,7 @@ private struct ViewingDiaryTargetHeader: View {
     let target: ViewingDiaryTarget
 
     var body: some View {
-        GlassSurface(tint: Color(hex: title.palette.primaryHex)) {
+        ContentPanel {
             HStack(spacing: 14) {
                 PosterArtwork(title: title, cornerRadius: 10)
                     .frame(width: 70, height: 102)

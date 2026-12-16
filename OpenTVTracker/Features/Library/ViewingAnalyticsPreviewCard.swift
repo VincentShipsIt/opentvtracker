@@ -4,7 +4,7 @@ struct ViewingAnalyticsPreviewCard: View {
     let summary: ViewingAnalyticsSummary
 
     var body: some View {
-        GlassSurface(cornerRadius: AppTheme.compactRadius, tint: accent) {
+        ContentPanel(cornerRadius: AppTheme.compactRadius) {
             HStack(spacing: 14) {
                 Image(systemName: summary.scope == .personal ? "chart.bar.fill" : "person.2.fill")
                     .font(.title2.weight(.semibold))
@@ -35,7 +35,7 @@ struct ViewingAnalyticsPreviewCard: View {
     }
 
     private var accent: Color {
-        summary.scope == .personal ? .indigo : .pink
+        summary.scope == .personal ? .indigo : .white
     }
 
     private var detail: String {

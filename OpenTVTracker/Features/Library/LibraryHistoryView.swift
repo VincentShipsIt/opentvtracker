@@ -22,7 +22,7 @@ struct LibraryHistoryView: View {
                         Text("Mark a movie or episode watched to build your diary and viewing statistics.")
                     } actions: {
                         Button("Find something to watch", systemImage: "magnifyingglass", action: onOpenDiscover)
-                            .adaptiveGlassButton(prominent: true)
+                            .actionButton(prominent: true)
                     }
                 } else {
                     NavigationLink {
@@ -70,7 +70,7 @@ private struct LibraryPrivacyHeader: View {
     let member: SpaceMember
 
     var body: some View {
-        GlassSurface(tint: .indigo) {
+        ContentPanel {
             Group {
                 if dynamicTypeSize.isAccessibilitySize {
                     VStack(alignment: .leading, spacing: 14) {
@@ -120,7 +120,7 @@ private struct ViewingDiaryPreviewCard: View {
     let latestDate: Date?
 
     var body: some View {
-        GlassSurface(tint: .purple) {
+        ContentPanel {
             HStack(spacing: 16) {
                 Image(systemName: "calendar.badge.clock")
                     .font(.title)
@@ -158,7 +158,7 @@ private struct LibraryDataOwnershipCard: View {
 
     var body: some View {
         Button(action: action) {
-            GlassSurface(tint: .teal) {
+            ContentPanel {
                 HStack(spacing: 16) {
                     Image(systemName: "externaldrive.fill.badge.plus")
                         .font(.title)

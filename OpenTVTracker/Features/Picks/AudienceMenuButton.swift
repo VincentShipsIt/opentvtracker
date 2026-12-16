@@ -1,32 +1,7 @@
 import SwiftUI
 
-/// Single top-left glass pill switching between Us, Circle, and Solo without clutter.
 struct AudienceMenuButton: View {
-    @Environment(AppModel.self) private var model
     @Binding var audience: WatchingAudience
-
-    private var badgeInitials: String {
-        switch audience {
-        case .couple:
-            if let partner = model.primaryPartner {
-                return AppAccessibility.displayedInitials(partner.initials)
-            }
-            return "US"
-        case .circle:
-            let count = max(model.sharedSpace.members.count, 2)
-            return "\(count)"
-        case .solo:
-            return AppAccessibility.displayedInitials(model.currentMember.initials)
-        }
-    }
-
-    private var badgeTint: Color {
-        switch audience {
-        case .couple: .pink
-        case .circle: .purple
-        case .solo: .blue
-        }
-    }
 
     var body: some View {
         Menu {
@@ -43,11 +18,8 @@ struct AudienceMenuButton: View {
             }
         } label: {
             HStack(spacing: 7) {
-                Text(badgeInitials)
-                    .font(.caption2.weight(.bold))
-                    .foregroundStyle(.white)
-                    .frame(width: 22, height: 22)
-                    .background(badgeTint.gradient, in: Circle())
+                Image(systemName: audience.symbol)
+                    .font(.subheadline.weight(.semibold))
 
                 Text(audience.label)
                     .font(.subheadline.weight(.semibold))
@@ -57,21 +29,17 @@ struct AudienceMenuButton: View {
                     .font(.caption2.weight(.bold))
                     .foregroundStyle(.white.opacity(0.7))
             }
-            .padding(.leading, 7)
+            .padding(.leading, 12)
             .padding(.trailing, 12)
-            .frame(height: 36)
-            .background(.ultraThinMaterial, in: Capsule())
-            .overlay {
-                Capsule()
-                    .strokeBorder(.white.opacity(0.14))
-            }
+            .frame(height: 40)
+            .background(Color(white: 0.16), in: Capsule())
         }
         .accessibilityLabel("Watching audience: \(audience.label)")
         .accessibilityIdentifier("space-mode-toggle")
     }
 }
 
-struct FloatingGlassIconButton: View {
+struct OverlayIconButton: View {
     let systemImage: String
     let accessibilityLabel: String
     var isActive = false
@@ -89,17 +57,13 @@ struct FloatingGlassIconButton: View {
                         if isActive {
                             Circle().fill(.white)
                         } else {
-                            Circle().fill(.ultraThinMaterial)
+                            Circle().fill(Color(white: 0.16))
                         }
-                    }
-                    .overlay {
-                        Circle()
-                            .strokeBorder(.white.opacity(isActive ? 0 : 0.14))
                     }
 
                 if showsDot {
                     Circle()
-                        .fill(Color.pink)
+                        .fill(Color.white)
                         .frame(width: 7, height: 7)
                         .offset(x: -5, y: 5)
                 }

@@ -197,6 +197,11 @@ extension CoreJourneySmokeUITests {
         assertExists(invite)
         invite.tap()
         assertExists(app.navigationBars["Connect partner"])
+        assertExists(app.staticTexts["Your personal library stays private."])
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "Partner invitation"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
         app.buttons["Done"].tap()
     }
 

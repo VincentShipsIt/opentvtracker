@@ -23,7 +23,7 @@ final class CoreJourneySmokeUITests: XCTestCase {
 
         assertExists(app.staticTexts["Choose your services"])
         tapContinue()
-        assertExists(app.staticTexts["Seed your Today screen"])
+        assertExists(app.staticTexts["Choose a few shows"])
         tapContinue()
         assertExists(app.staticTexts["Watch together, privately"])
         tapContinue()

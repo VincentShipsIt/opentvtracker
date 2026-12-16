@@ -166,7 +166,7 @@ struct DiscoveryAssistantView: View {
 
 private struct AssistantScopeNotice: View {
     var body: some View {
-        GlassSurface(cornerRadius: AppTheme.compactRadius, tint: .indigo) {
+        ContentPanel(cornerRadius: AppTheme.compactRadius) {
             VStack(alignment: .leading, spacing: 6) {
                 Label("Your services only", systemImage: "play.tv.fill")
                     .font(.headline)
@@ -217,7 +217,7 @@ private struct AssistantPromptSuggestions: View {
 
     private func suggestionButton(_ suggestion: String) -> some View {
         Button(suggestion) { onSelect(suggestion) }
-            .adaptiveGlassButton()
+            .actionButton()
             .accessibilityIdentifier("assistant.suggestion.\(suggestion)")
     }
 }
@@ -258,7 +258,7 @@ private struct AssistantResultCard: View {
     let match: DiscoveryAssistantMatch
 
     var body: some View {
-        GlassSurface(cornerRadius: AppTheme.compactRadius, tint: Color(hex: match.title.palette.primaryHex)) {
+        ContentPanel(cornerRadius: AppTheme.compactRadius) {
             HStack(spacing: 14) {
                 PosterArtwork(title: match.title, cornerRadius: 10)
                     .frame(width: 82, height: 120)
@@ -314,7 +314,7 @@ struct AssistantComposer: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
 
-            GlassSurface(cornerRadius: 22) {
+            ContentPanel(cornerRadius: 22) {
                 HStack(alignment: .bottom, spacing: 8) {
                     TextField("What should we watch?", text: $prompt, axis: .vertical)
                         .focused(isPromptFocused)
@@ -334,7 +334,7 @@ struct AssistantComposer: View {
 
                     Button("Find picks", systemImage: "arrow.up", action: onSubmit)
                         .labelStyle(.iconOnly)
-                        .buttonStyle(.borderedProminent)
+                        .actionButton(prominent: true)
                         .buttonBorderShape(.circle)
                         .minimumTouchTarget()
                         .disabled(prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -352,7 +352,7 @@ struct AssistantComposer: View {
         .padding(.horizontal, AppTheme.horizontalPadding)
         .padding(.top, 10)
         .padding(.bottom, 8)
-        .glassEffect(.regular, in: .rect)
+        .background(Color.black)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("assistant.composer")
     }

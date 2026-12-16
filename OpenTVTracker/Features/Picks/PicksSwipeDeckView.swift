@@ -79,12 +79,12 @@ struct PicksSwipeDeckView: View {
                 Text("PASS")
                     .font(.title3.weight(.black))
                     .tracking(1.6)
-                    .foregroundStyle(.pink)
+                    .foregroundStyle(.white)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 6)
                     .overlay {
                         RoundedRectangle(cornerRadius: 10)
-                            .strokeBorder(.pink, lineWidth: 2.5)
+                            .strokeBorder(.white, lineWidth: 2.5)
                     }
                     .rotationEffect(.degrees(10))
                     .opacity(dragOffset.width < -16 ? min(Double(-dragOffset.width / swipeThreshold), 1) : 0)
@@ -106,9 +106,8 @@ struct PicksSwipeDeckView: View {
                     Image(systemName: "arrow.uturn.backward")
                         .font(.subheadline.weight(.bold))
                         .foregroundStyle(.white.opacity(swipeHistory.isEmpty ? 0.35 : 0.9))
-                        .frame(width: 42, height: 42)
-                        .background(.ultraThinMaterial, in: Circle())
-                        .overlay { Circle().strokeBorder(.white.opacity(0.14)) }
+                        .frame(width: 44, height: 44)
+                        .background(Color(white: 0.16), in: Circle())
                 }
                 .buttonStyle(.plain)
                 .disabled(swipeHistory.isEmpty)
@@ -120,10 +119,9 @@ struct PicksSwipeDeckView: View {
                 } label: {
                     Image(systemName: "xmark")
                         .font(.title3.weight(.bold))
-                        .foregroundStyle(.pink)
+                        .foregroundStyle(.white)
                         .frame(width: 56, height: 56)
-                        .background(.ultraThinMaterial, in: Circle())
-                        .overlay { Circle().strokeBorder(.white.opacity(0.16)) }
+                        .background(Color(white: 0.16), in: Circle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Pass on \(title.title)")
@@ -134,10 +132,9 @@ struct PicksSwipeDeckView: View {
                 } label: {
                     Image(systemName: "heart.fill")
                         .font(.title3.weight(.bold))
-                        .foregroundStyle(.green)
+                        .foregroundStyle(.black)
                         .frame(width: 56, height: 56)
-                        .background(.ultraThinMaterial, in: Circle())
-                        .overlay { Circle().strokeBorder(.white.opacity(0.16)) }
+                        .background(Color.white, in: Circle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Like \(title.title)")
@@ -163,9 +160,9 @@ struct PicksSwipeDeckView: View {
 
             HStack(spacing: 12) {
                 Button("Library Grid", action: onSwitchToGrid)
-                    .adaptiveGlassButton(prominent: true)
+                    .actionButton(prominent: true)
                 Button("Ask Agent", action: onOpenAgent)
-                    .adaptiveGlassButton()
+                    .actionButton()
             }
             Button("Reset filters", action: onResetFilters)
                 .font(.footnote.weight(.semibold))
@@ -232,7 +229,7 @@ private struct SwipeDeckPosterView: View {
 
     var body: some View {
         ZStack(alignment: .bottomLeading) {
-            PosterArtwork(title: title, cornerRadius: 0, showsBorder: false)
+            PosterArtwork(title: title, cornerRadius: 0, artworkOnly: true)
                 .ignoresSafeArea()
 
             LinearGradient(
@@ -256,7 +253,7 @@ private struct SwipeDeckPosterView: View {
                             .font(.caption2.weight(.bold))
                             .foregroundStyle(.white)
                             .frame(width: 22, height: 22)
-                            .background(Color.pink.gradient, in: Circle())
+                            .background(Color(white: 0.25), in: Circle())
                         Text(whisper.text)
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.white.opacity(0.92))

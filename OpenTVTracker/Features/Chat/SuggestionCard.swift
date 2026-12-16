@@ -11,7 +11,7 @@ struct SuggestionCard: View {
     private var titleID: MediaTitle.ID { match.title.id }
 
     var body: some View {
-        GlassSurface(cornerRadius: AppTheme.compactRadius, tint: Color(hex: match.title.palette.primaryHex)) {
+        ContentPanel(cornerRadius: AppTheme.compactRadius) {
             VStack(alignment: .leading, spacing: 12) {
                 NavigationLink(value: match.title) {
                     header

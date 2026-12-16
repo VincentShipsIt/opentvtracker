@@ -52,7 +52,7 @@ struct MoreLikeThisView: View {
                 Button("Choose services", systemImage: "slider.horizontal.3") {
                     showsServiceManager = true
                 }
-                .adaptiveGlassButton(prominent: true)
+                .actionButton(prominent: true)
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 42)
@@ -82,7 +82,7 @@ private struct MoreLikeThisContextCard: View {
     let title: MediaTitle
 
     var body: some View {
-        GlassSurface(tint: Color(hex: title.palette.primaryHex)) {
+        ContentPanel {
             HStack(spacing: 14) {
                 PosterArtwork(title: title, cornerRadius: 10)
                     .frame(width: 72, height: 104)

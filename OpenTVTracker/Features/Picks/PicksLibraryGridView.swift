@@ -217,7 +217,7 @@ private struct PicksGridTile: View {
         ZStack(alignment: .topTrailing) {
             Button(action: onSelect) {
                 ZStack(alignment: .bottomLeading) {
-                    PosterArtwork(title: title, cornerRadius: 14, showsBorder: false)
+                    PosterArtwork(title: title, cornerRadius: 14, artworkOnly: true)
                         .aspectRatio(2 / 3, contentMode: .fit)
 
                     LinearGradient(
@@ -247,7 +247,7 @@ private struct PicksGridTile: View {
                     .font(.caption2.weight(.bold))
                     .foregroundStyle(.white)
                     .frame(width: 24, height: 24)
-                    .background(Color.pink.gradient, in: Circle())
+                    .background(Color(white: 0.25), in: Circle())
                     .frame(maxWidth: .infinity, alignment: .topLeading)
                     .padding(8)
                     .allowsHitTesting(false)

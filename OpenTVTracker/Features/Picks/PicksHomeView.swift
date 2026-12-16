@@ -10,18 +10,18 @@ struct PicksHomeView: View {
     @State private var filter = PicksFilterState()
     @State private var searchText = ""
     @State private var showsFilters = false
-    @State private var selectedTitle: MediaTitle?
+    @State private var path = NavigationPath()
     @State private var matchedTitle: MediaTitle?
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             ZStack(alignment: .top) {
                 switch layoutMode {
                 case .swipe:
                     PicksSwipeDeckView(
                         titles: model.rankedPicks(for: audience, filter: filter, excludeVoted: true),
                         audience: audience,
-                        onSelectTitle: { selectedTitle = $0 },
+                        onSelectTitle: { path.append($0) },
                         onSwitchToGrid: { layoutMode = .grid },
                         onOpenAgent: { selectedTab = .agent },
                         onResetFilters: { filter.reset() },
@@ -32,7 +32,7 @@ struct PicksHomeView: View {
                         titles: model.rankedPicks(for: audience, filter: filter, excludeVoted: false),
                         audience: audience,
                         searchText: $searchText,
-                        onSelectTitle: { selectedTitle = $0 },
+                        onSelectTitle: { path.append($0) },
                         onMatched: { matchedTitle = $0 }
                     )
                 }
@@ -40,7 +40,7 @@ struct PicksHomeView: View {
                 floatingTopBar
             }
             .toolbar(.hidden, for: .navigationBar)
-            .navigationDestination(item: $selectedTitle) { title in
+            .navigationDestination(for: MediaTitle.self) { title in
                 MediaDetailView(titleID: title.id)
             }
             .sheet(isPresented: $showsFilters) {
@@ -76,7 +76,7 @@ struct PicksHomeView: View {
             Spacer()
 
             HStack(spacing: 4) {
-                FloatingGlassIconButton(
+                OverlayIconButton(
                     systemImage: layoutMode == .swipe ? "square.grid.2x2" : "rectangle.stack",
                     accessibilityLabel: layoutMode == .swipe ? "Switch to Library Grid" : "Switch to Swipe Deck",
                     isActive: layoutMode == .grid
@@ -85,7 +85,7 @@ struct PicksHomeView: View {
                 }
                 .accessibilityIdentifier("picks.layout-toggle")
 
-                FloatingGlassIconButton(
+                OverlayIconButton(
                     systemImage: "slider.horizontal.3",
                     accessibilityLabel: "Filters",
                     showsDot: filter.isActive
@@ -120,7 +120,7 @@ private struct MatchCelebrationOverlay: View {
                     )
                     avatarCircle(
                         AppAccessibility.displayedInitials(partner?.initials ?? "US"),
-                        tint: .pink
+                        tint: Color(white: 0.25)
                     )
                 }
 

@@ -360,7 +360,7 @@ private struct UpNextHero: View {
                 .frame(maxWidth: .infinity)
         }
         .controlSize(.large)
-        .buttonStyle(.borderedProminent)
+        .actionButton(prominent: true)
         .tint(.white)
         .foregroundStyle(.black)
         .sensoryFeedback(.success, trigger: progressTrigger)

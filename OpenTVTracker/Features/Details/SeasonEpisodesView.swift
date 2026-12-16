@@ -176,7 +176,7 @@ private struct SeasonProgressHeader: View {
     let onMarkAllUnwatched: () -> Void
 
     var body: some View {
-        GlassSurface(tint: Color(hex: title.palette.primaryHex)) {
+        ContentPanel {
             VStack(alignment: .leading, spacing: 10) {
                 Text(title.title)
                     .font(.title2.weight(.black))
@@ -198,7 +198,7 @@ private struct SeasonProgressHeader: View {
                         Label("Mark all", systemImage: "checkmark.circle.fill")
                             .frame(maxWidth: .infinity)
                     }
-                    .adaptiveGlassButton(prominent: true)
+                    .actionButton(prominent: true)
                     .disabled(watchedCount == season.episodes.count)
                     .accessibilityIdentifier("season.mark-all-watched")
 
@@ -206,7 +206,7 @@ private struct SeasonProgressHeader: View {
                         Label("Reset", systemImage: "arrow.uturn.backward")
                             .frame(maxWidth: .infinity)
                     }
-                    .adaptiveGlassButton()
+                    .actionButton()
                     .disabled(watchedCount == 0)
                 }
 
@@ -222,7 +222,7 @@ private struct SeasonProgressHeader: View {
                     Label("Season rating and private note", systemImage: "book.pages")
                         .frame(maxWidth: .infinity)
                 }
-                .adaptiveGlassButton()
+                .actionButton()
             }
             .padding(16)
         }

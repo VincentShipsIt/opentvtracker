@@ -208,7 +208,7 @@ struct MediaDetailView: View {
                         .frame(maxWidth: .infinity)
                 }
                 .controlSize(.large)
-                .adaptiveGlassButton()
+                .actionButton()
                 .accessibilityHint("Loads more source-attributed community reviews in OpenTV")
 
                 HStack {

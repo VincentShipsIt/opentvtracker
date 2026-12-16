@@ -69,7 +69,7 @@ struct NearbyPartnerPairingView: View {
                     .foregroundStyle(.secondary)
             }
 
-            GlassSurface(cornerRadius: AppTheme.compactRadius, tint: .pink) {
+            ContentPanel(cornerRadius: AppTheme.compactRadius) {
                 VStack(spacing: 10) {
                     Text("PAIRING CODE")
                         .font(.caption.weight(.semibold))
@@ -115,7 +115,7 @@ struct NearbyPartnerPairingView: View {
     @ViewBuilder
     private var partnerList: some View {
         if pairing.partners.isEmpty {
-            GlassSurface(cornerRadius: AppTheme.compactRadius) {
+            ContentPanel(cornerRadius: AppTheme.compactRadius) {
                 VStack(spacing: 12) {
                     ProgressView()
                     Text("Looking for your partner's iPhone…")
@@ -129,7 +129,7 @@ struct NearbyPartnerPairingView: View {
                 .padding(20)
             }
         } else {
-            GlassSurface(cornerRadius: AppTheme.compactRadius) {
+            ContentPanel(cornerRadius: AppTheme.compactRadius) {
                 VStack(spacing: 0) {
                     ForEach(pairing.partners) { partner in
                         Button {
@@ -161,7 +161,7 @@ struct NearbyPartnerPairingView: View {
     }
 
     private func passcodeEntry(for partner: NearbyPartner) -> some View {
-        GlassSurface(cornerRadius: AppTheme.compactRadius, tint: .pink) {
+        ContentPanel(cornerRadius: AppTheme.compactRadius) {
             VStack(alignment: .leading, spacing: 16) {
                 Label(partner.name, systemImage: "iphone.radiowaves.left.and.right")
                     .font(.headline)
@@ -182,7 +182,7 @@ struct NearbyPartnerPairingView: View {
                     pairing.connect(to: partner, passcode: enteredPasscode)
                 }
                 .frame(maxWidth: .infinity)
-                .adaptiveGlassButton(prominent: true)
+                .actionButton(prominent: true)
                 .disabled(enteredPasscode.count != 6 || isConnecting)
 
                 Button("Choose another iPhone") {

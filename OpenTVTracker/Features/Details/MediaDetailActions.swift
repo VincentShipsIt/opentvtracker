@@ -35,7 +35,7 @@ struct MediaDetailActions: View {
                 .frame(maxWidth: .infinity)
         }
         .controlSize(.large)
-        .adaptiveGlassButton(prominent: true)
+        .actionButton(prominent: true)
         .accessibilityHint(primaryActionHint)
         .accessibilityIdentifier("details.primary-action")
     }
@@ -49,14 +49,14 @@ struct MediaDetailActions: View {
             } label: {
                 compactLabel("Trailer", systemImage: "play.fill")
             }
-            .adaptiveGlassButton()
+            .actionButton()
             .accessibilityHint("Plays the trailer in OpenTV")
         } else if let sourceURL = title.trailerURL,
                   let externalURL = TrailerURLNormalizer.safeExternalURL(sourceURL) {
             Link(destination: externalURL) {
                 compactLabel("Trailer", systemImage: "arrow.up.right.square")
             }
-            .adaptiveGlassButton()
+            .actionButton()
             .accessibilityHint("Opens the trailer externally")
         } else if title.trailerURL != nil {
             compactLabel("Unavailable", systemImage: "play.slash.fill")
@@ -74,7 +74,7 @@ struct MediaDetailActions: View {
                 systemImage: title.isOnPersonalWatchlist ? "bookmark.fill" : "bookmark"
             )
         }
-        .adaptiveGlassButton()
+        .actionButton()
         .accessibilityLabel("My watchlist")
         .accessibilityValue(title.isOnPersonalWatchlist ? "Added" : "Not added")
         .accessibilityHint("Adds or removes this title without changing your viewing progress")
@@ -121,7 +121,7 @@ struct MediaDetailActions: View {
             }
         }
         .controlSize(style == .fullWidth ? .large : .small)
-        .adaptiveGlassButton()
+        .actionButton()
         .accessibilityHint("Opens status, ratings, watch dates, and private notes")
         .accessibilityIdentifier("details.activity-action")
         .minimumTouchTarget()
@@ -136,7 +136,7 @@ struct MediaDetailActions: View {
                 systemImage: model.isShared(title.id) ? "person.2.fill" : "person.2"
             )
         }
-        .adaptiveGlassButton()
+        .actionButton()
         .accessibilityLabel("Our watchlist")
         .accessibilityValue(model.isShared(title.id) ? "Added" : "Not added")
         .accessibilityHint(togetherHint)
@@ -189,7 +189,7 @@ struct MediaDetailActions: View {
         } label: {
             compactLabel("More", systemImage: "ellipsis.circle")
         }
-        .adaptiveGlassButton()
+        .actionButton()
         .accessibilityLabel("More actions for \(title.title)")
         .accessibilityHint(overflowHint)
     }

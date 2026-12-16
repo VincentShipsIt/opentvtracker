@@ -7,7 +7,7 @@ struct ChatHomeView: View {
     @State private var conversation = DiscoveryConversation()
     @State private var prompt = ""
     @State private var voice = VoiceSearchTranscriber()
-    @State private var selectedTitle: MediaTitle?
+    @State private var path = NavigationPath()
     @FocusState private var isPromptFocused: Bool
 
     private static let bottomAnchor = "chat.bottom-anchor"
@@ -23,7 +23,7 @@ struct ChatHomeView: View {
     ]
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             ZStack {
                 Color.black.ignoresSafeArea()
 
@@ -58,6 +58,7 @@ struct ChatHomeView: View {
                 ToolbarItem(placement: .topBarLeading) {
                     AudienceMenuButton(audience: $audience)
                 }
+                .sharedBackgroundVisibility(.hidden)
                 if !conversation.turns.isEmpty {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button("New chat", systemImage: "square.and.pencil") {
@@ -67,7 +68,7 @@ struct ChatHomeView: View {
                     }
                 }
             }
-            .navigationDestination(item: $selectedTitle) { title in
+            .navigationDestination(for: MediaTitle.self) { title in
                 MediaDetailView(titleID: title.id)
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -166,10 +167,10 @@ struct ChatHomeView: View {
 
     private func agentPosterCard(_ match: DiscoveryAssistantMatch) -> some View {
         Button {
-            selectedTitle = match.title
+            path.append(match.title)
         } label: {
             ZStack(alignment: .bottomLeading) {
-                PosterArtwork(title: match.title, cornerRadius: 14, showsBorder: false)
+                PosterArtwork(title: match.title, cornerRadius: 14, artworkOnly: true)
                     .frame(width: 132, height: 192)
 
                 LinearGradient(

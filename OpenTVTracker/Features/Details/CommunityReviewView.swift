@@ -5,7 +5,7 @@ struct ReviewCard: View {
     @State private var revealsSpoiler = false
 
     var body: some View {
-        GlassSurface(cornerRadius: AppTheme.compactRadius) {
+        ContentPanel(cornerRadius: AppTheme.compactRadius) {
             VStack(alignment: .leading, spacing: 12) {
                 header
 
@@ -74,7 +74,7 @@ struct ReviewCard: View {
             Button("Reveal preview") {
                 revealsSpoiler = true
             }
-            .adaptiveGlassButton()
+            .actionButton()
         }
         .foregroundStyle(.secondary)
     }
@@ -113,7 +113,7 @@ struct CommunityReviewDetailView: View {
                                 .frame(maxWidth: .infinity)
                         }
                         .controlSize(.large)
-                        .adaptiveGlassButton()
+                        .actionButton()
                     }
                 }
                 .padding(.horizontal, AppTheme.horizontalPadding)
@@ -126,7 +126,7 @@ struct CommunityReviewDetailView: View {
     }
 
     private var authorCard: some View {
-        GlassSurface(tint: .indigo) {
+        ContentPanel {
             HStack(spacing: 14) {
                 ReviewAuthorAvatar(review: review, size: 58)
 
@@ -160,7 +160,7 @@ struct CommunityReviewDetailView: View {
     }
 
     private var spoilerGate: some View {
-        GlassSurface(cornerRadius: AppTheme.compactRadius, tint: .orange) {
+        ContentPanel(cornerRadius: AppTheme.compactRadius) {
             VStack(alignment: .leading, spacing: 14) {
                 Label("Spoiler warning", systemImage: "eye.slash.fill")
                     .font(.title3.weight(.bold))
@@ -170,7 +170,7 @@ struct CommunityReviewDetailView: View {
                     revealsSpoiler = true
                 }
                 .controlSize(.large)
-                .adaptiveGlassButton(prominent: true)
+                .actionButton(prominent: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(16)
@@ -178,7 +178,7 @@ struct CommunityReviewDetailView: View {
     }
 
     private var fullReview: some View {
-        GlassSurface(cornerRadius: AppTheme.compactRadius) {
+        ContentPanel(cornerRadius: AppTheme.compactRadius) {
             Text(review.excerpt)
                 .font(.body)
                 .lineSpacing(5)

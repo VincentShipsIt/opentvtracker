@@ -333,7 +333,7 @@ private struct LibraryTitlesView: View {
                 Text(shelf.emptyDescription)
             } actions: {
                 Button(shelf.emptyActionTitle, systemImage: emptyActionSymbol, action: emptyAction)
-                    .adaptiveGlassButton(prominent: true)
+                    .actionButton(prominent: true)
             }
             .frame(maxHeight: .infinity)
         } else {

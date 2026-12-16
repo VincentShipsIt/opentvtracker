@@ -149,7 +149,7 @@ struct DiscoverView: View {
     }
 
     private var discoverySkill: some View {
-        GlassSurface(tint: .indigo) {
+        ContentPanel {
             VStack(alignment: .leading, spacing: 14) {
                 Label("Still can't decide?", systemImage: "wand.and.stars")
                     .font(.title2.weight(.bold))
@@ -175,7 +175,7 @@ struct DiscoverView: View {
         Button("Browse categories", systemImage: "square.grid.2x2.fill") {
             presentedSheet = .categories
         }
-        .adaptiveGlassButton(prominent: true)
+        .actionButton(prominent: true)
         .lineLimit(1)
         .frame(maxWidth: .infinity)
 
@@ -183,14 +183,14 @@ struct DiscoverView: View {
             let count = max(model.recommendations.count, 1)
             surpriseOffset = (surpriseOffset + 1) % count
         }
-        .adaptiveGlassButton()
+        .actionButton()
         .lineLimit(1)
         .frame(maxWidth: .infinity)
 
         Button("AI ranking settings", systemImage: "brain.head.profile") {
             presentedSheet = .aiRanking
         }
-        .adaptiveGlassButton()
+        .actionButton()
         .lineLimit(1)
         .frame(maxWidth: .infinity)
     }
@@ -214,7 +214,7 @@ struct DiscoverView: View {
                         Button("Try again", systemImage: "arrow.clockwise") {
                             Task { await model.searchCatalog(text: searchText) }
                         }
-                        .adaptiveGlassButton(prominent: true)
+                        .actionButton(prominent: true)
                     }
                 } else if model.isSearchingCatalog {
                     ProgressView("Searching for “\(trimmedSearchText)”…")
@@ -256,7 +256,7 @@ struct DiscoverView: View {
                         Button("Try again", systemImage: "arrow.clockwise") {
                             Task { await model.loadMoreCatalogResults(text: searchText) }
                         }
-                        .adaptiveGlassButton(prominent: true)
+                        .actionButton(prominent: true)
                     }
                 }
             }
@@ -268,7 +268,7 @@ struct DiscoverView: View {
 
 private extension DiscoverView {
     var noServiceMatches: some View {
-        GlassSurface(tint: .orange) {
+        ContentPanel {
             ContentUnavailableView(
                 model.selectedProviderIDs.isEmpty ? "Pick a streaming service" : "Nothing matches yet",
                 systemImage: "play.tv",
@@ -331,7 +331,7 @@ private struct ServiceManagerControl: View {
 
     var body: some View {
         Button(action: action) {
-            GlassSurface(cornerRadius: AppTheme.compactRadius) {
+            ContentPanel(cornerRadius: AppTheme.compactRadius) {
                 HStack(spacing: 12) {
                     Image(systemName: "play.tv.fill")
                         .font(.title3)

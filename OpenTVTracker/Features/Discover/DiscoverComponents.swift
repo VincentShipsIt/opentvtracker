@@ -39,7 +39,7 @@ struct FeaturedMediaCard: View {
         if let sourceURL = title.trailerURL,
            TrailerPresentation(title: title.title, sourceURL: sourceURL) != nil {
             Button("Trailer", systemImage: "play.fill", action: onTrailer)
-                .buttonStyle(.borderedProminent)
+                .actionButton(prominent: true)
                 .tint(.white)
                 .foregroundStyle(.black)
                 .minimumTouchTarget()
@@ -48,7 +48,7 @@ struct FeaturedMediaCard: View {
             Link(destination: externalURL) {
                 Label("Open trailer", systemImage: "arrow.up.right.square")
             }
-            .buttonStyle(.borderedProminent)
+            .actionButton(prominent: true)
             .tint(.white)
             .foregroundStyle(.black)
             .minimumTouchTarget()
@@ -372,7 +372,7 @@ struct DiscoveryCatalogBrowser: View {
     }
 
     private func retryPanel(error: String) -> some View {
-        GlassSurface(tint: .orange) {
+        ContentPanel {
             VStack(alignment: .leading, spacing: 12) {
                 Label("Couldn’t load more titles", systemImage: "wifi.exclamationmark")
                     .font(.headline)
@@ -389,7 +389,7 @@ struct DiscoveryCatalogBrowser: View {
                         }
                     }
                 }
-                .adaptiveGlassButton(prominent: true)
+                .actionButton(prominent: true)
             }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)

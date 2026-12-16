@@ -8,7 +8,7 @@ struct ActivityCard: View {
     let title: MediaTitle?
 
     var body: some View {
-        GlassSurface(cornerRadius: AppTheme.compactRadius, tint: cardTint) {
+        ContentPanel(cornerRadius: AppTheme.compactRadius) {
             mediaContent
                 .padding(12)
         }
@@ -178,10 +178,6 @@ struct ActivityCard: View {
         }
             .map { ActivityReactionCount(assetID: $0.key, count: $0.value.count) }
             .sorted { $0.assetID < $1.assetID }
-    }
-
-    private var cardTint: Color? {
-        title.map { Color(hex: $0.palette.primaryHex) }
     }
 
     private func activitySummary(for title: MediaTitle) -> String {

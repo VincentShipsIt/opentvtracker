@@ -50,7 +50,7 @@ struct UpcomingCalendarStatusBanner: View {
     let timeZoneIdentifier: String
 
     var body: some View {
-        GlassSurface(tint: tint) {
+        ContentPanel {
             HStack(alignment: .top, spacing: 12) {
                 if isRefreshing {
                     ProgressView()
@@ -147,7 +147,7 @@ private struct UpcomingCalendarEventRow: View {
     let calendar: Calendar
 
     var body: some View {
-        GlassSurface(cornerRadius: AppTheme.compactRadius) {
+        ContentPanel(cornerRadius: AppTheme.compactRadius) {
             HStack(spacing: 14) {
                 Image(systemName: item.kind.symbol)
                     .font(.title3.weight(.semibold))
