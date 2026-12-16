@@ -155,3 +155,38 @@ final class TogetherExperienceTests: XCTestCase {
         )
     }
 }
+
+extension TogetherExperienceTests {
+    func testSoloVoteSurvivesReloadWithoutTouchingSharedVotes() throws {
+        let model = AppModel(store: MemoryLibraryStore(), seed: .sample)
+        let title = try XCTUnwrap(model.titles.first)
+        model.castSuggestionVote(.pass, for: title, audience: .circle)
+        let before = model.sharedSpace
+        model.castSuggestionVote(.like, for: title, audience: .solo)
+        let data = try JSONEncoder().encode(model.snapshot)
+        let reloaded = AppModel(store: MemoryLibraryStore(), seed: try JSONDecoder().decode(LibrarySnapshot.self, from: data))
+        XCTAssertEqual(reloaded.voteBoard(for: .solo).myChoice(for: title.id), .like)
+        XCTAssertEqual(reloaded.suggestionVoteBoard.myChoice(for: title.id), .pass)
+        reloaded.clearSuggestionVote(for: title.id, audience: .solo)
+        XCTAssertNil(reloaded.voteBoard(for: .solo).myChoice(for: title.id))
+        XCTAssertEqual(reloaded.sharedSpace, before)
+    }
+
+    func testJoiningAnotherOwnerDoesNotForwardCircleData() throws {
+        let model = AppModel(store: MemoryLibraryStore(), seed: .sample)
+        model.dropToCircle(try XCTUnwrap(model.titles.first), note: "Private")
+        var space = model.sharedSpace
+        space.isCloudSharingEnabled = true
+        space.isCurrentUserShareOwner = false
+        space.cloudZoneName = "same-name"
+        space.cloudOwnerName = "first"
+        let same = PartnerShareLocation(zoneName: "same-name", ownerName: "first")
+        XCTAssertEqual(space.joining(same, as: model.currentMember), space)
+        let other = PartnerShareLocation(zoneName: "same-name", ownerName: "second")
+        let joined = space.joining(other, as: model.currentMember)
+        XCTAssertNil(joined.circleDrops)
+        XCTAssertNil(joined.suggestionVotes)
+        XCTAssertNil(joined.titleMetadata)
+        XCTAssertEqual(joined.cloudOwnerName, "second")
+    }
+}

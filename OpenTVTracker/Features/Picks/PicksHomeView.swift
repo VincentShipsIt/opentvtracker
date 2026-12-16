@@ -27,6 +27,7 @@ struct PicksHomeView: View {
                         onResetFilters: { filter.reset() },
                         onMatched: { matchedTitle = $0 }
                     )
+                    .id(audience)
                 case .grid:
                     PicksLibraryGridView(
                         titles: model.rankedPicks(for: audience, filter: filter, excludeVoted: false),
@@ -50,7 +51,7 @@ struct PicksHomeView: View {
                 if let matchedTitle {
                     MatchCelebrationOverlay(
                         title: matchedTitle,
-                        partner: model.primaryPartner,
+                        partner: model.matchingMember(for: matchedTitle.id),
                         onAddToUpNext: {
                             model.addMatchedTitleToUpNext(matchedTitle)
                             self.matchedTitle = nil
@@ -134,7 +135,7 @@ private struct MatchCelebrationOverlay: View {
                     .foregroundStyle(.white)
                     .multilineTextAlignment(.center)
 
-                Text("You and \(partner?.name ?? "your partner") both swiped right.")
+                Text("You and \(partner?.name ?? "someone in your Circle") both swiped right.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)

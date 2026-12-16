@@ -17,8 +17,9 @@ struct UpNextHomeView: View {
 
     private var watchlistTitles: [MediaTitle] {
         var seen: Set<MediaTitle.ID> = []
-        let liked = model.suggestionVoteBoard.votes
-            .filter { $0.memberID == model.currentMemberID && $0.choice == .like }
+        let board = model.voteBoard(for: audience)
+        let liked = board.votes
+            .filter { $0.memberID == board.currentMemberID && $0.choice == .like }
             .sorted { $0.votedAt > $1.votedAt }
             .compactMap { model.mediaTitle(withID: $0.titleID) }
         let planned = model.titles(in: .planned)

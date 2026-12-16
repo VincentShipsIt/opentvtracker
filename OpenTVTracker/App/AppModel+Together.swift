@@ -83,6 +83,7 @@ extension AppModel {
     }
 
     func setSharedMembershipState(_ state: SharedMembershipState) {
+        let wasSharing = sharedSpace.isCloudSharingEnabled
         let wasOwner = sharedSpace.isCurrentUserShareOwner != false
         sharedSpace.membershipState = state
         sharedSpace.isCloudSharingEnabled = state == .pending || state == .accepted
@@ -94,7 +95,7 @@ extension AppModel {
         persist()
         if sharedSpace.isCloudSharingEnabled {
             syncSharedStateSoon()
-        } else {
+        } else if wasSharing {
             Task {
                 await CloudKitSyncCoordinator.shared.purge(
                     scope: wasOwner ? .privateDatabase : .sharedDatabase
@@ -122,13 +123,7 @@ extension AppModel {
     }
 
     func acceptPartnerShare(_ location: PartnerShareLocation) {
-        sharedSpace.cloudZoneName = location.zoneName
-        sharedSpace.cloudOwnerName = location.ownerName
-        sharedSpace.isCurrentUserShareOwner = false
-        sharedSpace.members = [PartnerDeviceIdentity.currentMember]
-        sharedSpace.membershipState = .accepted
-        sharedSpace.isCloudSharingEnabled = true
-        adoptPlaceholderSuggestionVotes()
+        sharedSpace = sharedSpace.joining(location, as: PartnerDeviceIdentity.currentMember)
         persist()
         Task {
             await partnerActivityNotifier.requestAuthorization()
@@ -312,5 +307,23 @@ private enum PartnerDeviceIdentity {
             defaults.set(id, forKey: defaultsKey)
         }
         return SpaceMember(id: id, name: "Partner", initials: "P", isCurrentUser: true)
+    }
+}
+
+extension SharedSpace {
+    func joining(_ location: PartnerShareLocation, as member: SpaceMember) -> SharedSpace {
+        if isCurrentUserShareOwner == false, isCloudSharingEnabled,
+           cloudZoneName == location.zoneName, cloudOwnerName == location.ownerName {
+            return self
+        }
+        // Never relabel another circle’s notes, votes, or pitches with a new destination.
+        var space = LibrarySnapshot.empty.sharedSpace
+        space.cloudZoneName = location.zoneName
+        space.cloudOwnerName = location.ownerName
+        space.isCurrentUserShareOwner = false
+        space.members = [member]
+        space.membershipState = .accepted
+        space.isCloudSharingEnabled = true
+        return space
     }
 }

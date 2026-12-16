@@ -44,6 +44,7 @@ struct LibrarySnapshot: Codable, Hashable, Sendable {
     var reminderSettings: ReminderSettings?
     var importResolutionAliases: [String: ImportResolutionAlias]?
     var hasCompletedFirstRun: Bool?
+    var soloVotes: [SharedSuggestionVote]?
     var lists: [MediaList]?
 
     init(
@@ -59,6 +60,7 @@ struct LibrarySnapshot: Codable, Hashable, Sendable {
         importResolutionAliases: [String: ImportResolutionAlias]? = nil,
         traktSyncState: TraktSyncState? = nil,
         hasCompletedFirstRun: Bool? = nil,
+        soloVotes: [SharedSuggestionVote]? = nil,
         lists: [MediaList] = [],
         schemaVersion: Int = 7
     ) {
@@ -75,6 +77,7 @@ struct LibrarySnapshot: Codable, Hashable, Sendable {
         self.reminderSettings = reminderSettings
         self.importResolutionAliases = importResolutionAliases
         self.hasCompletedFirstRun = hasCompletedFirstRun
+        self.soloVotes = soloVotes
         self.lists = lists
     }
 }
@@ -116,6 +119,7 @@ enum LibrarySnapshotHydration {
         var reminderSettings: ReminderSettings
         var importResolutionAliases: [String: ImportResolutionAlias]
         var hasCompletedFirstRun: Bool
+        var soloVotes: [SharedSuggestionVote]
         var lists: [MediaList]
         var diaryEntries: [ViewingDiaryEntry]
         var sharedSpace: SharedSpace
@@ -140,6 +144,7 @@ enum LibrarySnapshotHydration {
             reminderSettings: snapshot.reminderSettings ?? ReminderSettings(),
             importResolutionAliases: snapshot.importResolutionAliases ?? [:],
             hasCompletedFirstRun: snapshot.hasCompletedFirstRun ?? defaultFirstRunCompleted,
+            soloVotes: snapshot.soloVotes ?? [],
             lists: snapshot.lists ?? [],
             diaryEntries: ViewingDiaryMigration.resolvedEntries(from: snapshot),
             sharedSpace: snapshot.sharedSpace

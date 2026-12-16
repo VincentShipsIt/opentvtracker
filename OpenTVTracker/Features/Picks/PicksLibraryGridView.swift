@@ -186,19 +186,19 @@ struct PicksLibraryGridView: View {
     }
 
     private func gridTile(for title: MediaTitle) -> some View {
-        let board = model.suggestionVoteBoard
+        let board = model.voteBoard(for: audience)
         let isLiked = board.myChoice(for: title.id) == .like
         let otherLiked = audience != .solo && !board.otherLikedMemberIDs(for: title.id).isEmpty
         return PicksGridTile(
             title: title,
             isLiked: isLiked,
-            partnerInitials: otherLiked ? model.primaryPartner.map { AppAccessibility.displayedInitials($0.initials) } : nil,
+            partnerInitials: otherLiked ? model.matchingMember(for: title.id).map { AppAccessibility.displayedInitials($0.initials) } : nil,
             onSelect: { onSelectTitle(title) },
             onToggleLike: {
                 if isLiked {
-                    model.clearSuggestionVote(for: title.id)
+                    model.clearSuggestionVote(for: title.id, audience: audience)
                 } else {
-                    model.castSuggestionVote(.like, for: title)
+                    model.castSuggestionVote(.like, for: title, audience: audience)
                     if otherLiked { onMatched(title) }
                 }
             }

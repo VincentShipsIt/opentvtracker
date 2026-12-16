@@ -21,14 +21,14 @@ struct LibraryView: View {
                         LibraryTitlesView(
                             titles: model.titles.filter(shelf.includes),
                             shelf: shelf,
-                            onOpenDiscover: openDiscover,
+                            onOpenPicks: openPicks,
                             onSelectShelf: { shelf = $0 }
                         )
                     case .lists:
                         CustomListsView()
                     case .history:
                         LibraryHistoryView(
-                            onOpenDiscover: openDiscover,
+                            onOpenPicks: openPicks,
                             onOpenDataTools: { presentedSheet = .dataTools }
                         )
                     }
@@ -72,7 +72,8 @@ struct LibraryView: View {
         }
     }
 
-    private func openDiscover() {
+    private func openPicks() {
+        if showsDismissButton { dismiss() }
         selectedTab = .picks
     }
 }
@@ -178,8 +179,8 @@ enum LibraryShelf: String, CaseIterable, Identifiable {
 
     var emptyDescription: String {
         switch self {
-        case .keepWatching: "Start a title from Discover and it will appear here."
-        case .watchlist: "Save something from Discover for later."
+        case .keepWatching: "Start a title from Picks and it will appear here."
+        case .watchlist: "Save something from Picks for later."
         case .paused: "Pause a title when you want to keep your place without seeing it in Keep Watching."
         case .completed: "Mark a movie or finished series watched to build your private history."
         case .caughtUp: "Continuing series with every released episode watched will appear here."
@@ -190,7 +191,7 @@ enum LibraryShelf: String, CaseIterable, Identifiable {
     var emptyActionTitle: String {
         switch self {
         case .paused, .caughtUp, .dropped: "Show Keep Watching"
-        case .keepWatching, .watchlist, .completed: "Browse Discover"
+        case .keepWatching, .watchlist, .completed: "Browse Picks"
         }
     }
 
@@ -322,7 +323,7 @@ private struct LibraryShelfPicker: View {
 private struct LibraryTitlesView: View {
     let titles: [MediaTitle]
     let shelf: LibraryShelf
-    let onOpenDiscover: () -> Void
+    let onOpenPicks: () -> Void
     let onSelectShelf: (LibraryShelf) -> Void
 
     var body: some View {
@@ -357,7 +358,7 @@ private struct LibraryTitlesView: View {
         if let destination = shelf.emptyActionShelf {
             onSelectShelf(destination)
         } else {
-            onOpenDiscover()
+            onOpenPicks()
         }
     }
 }

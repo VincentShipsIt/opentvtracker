@@ -64,7 +64,7 @@ struct NearbyPartnerPairingView: View {
             VStack(spacing: 8) {
                 Text("Connect to \(spaceName)")
                     .font(.title2.weight(.bold))
-                Text("On your partner's iPhone, open Together, tap Connect partner, then Join nearby.")
+                Text("On your partner's iPhone, open Circle, tap Invite to Circle, then Join partner nearby.")
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.secondary)
             }

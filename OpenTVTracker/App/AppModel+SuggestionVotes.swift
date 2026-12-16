@@ -13,6 +13,16 @@ extension AppModel {
         )
     }
 
+    func voteBoard(for audience: WatchingAudience) -> SuggestionVoteBoard {
+        audience == .solo
+            ? SuggestionVoteBoard(votes: soloVotes, currentMemberID: SharedSpace.localMemberID)
+            : suggestionVoteBoard
+    }
+
+    func matchingMember(for titleID: MediaTitle.ID) -> SpaceMember? {
+        suggestionVoteBoard.otherLikedMemberIDs(for: titleID).compactMap { circleMember(id: $0) }.first
+    }
+
     var hasSharingPartner: Bool {
         sharedSpace.members.contains { !$0.isCurrentUser }
     }
@@ -79,7 +89,7 @@ extension AppModel {
         filter: PicksFilterState,
         excludeVoted: Bool
     ) -> [MediaTitle] {
-        let board = suggestionVoteBoard
+        let board = voteBoard(for: audience)
         var seenIDs: Set<MediaTitle.ID> = []
         let pool = (recommendations + discoverableTitles + catalogSearchResults)
             .filter { seenIDs.insert($0.id).inserted }
@@ -127,7 +137,21 @@ extension AppModel {
     /// Records the current member's vote on a title and shares it with the partner / circle.
     /// Changing your mind replaces the earlier vote. The title itself travels with the
     /// vote, so a pick that only exists in search results still renders for the partner.
-    func castSuggestionVote(_ choice: SuggestionVoteChoice, for title: MediaTitle, at date: Date = .now) {
+    func castSuggestionVote(
+        _ choice: SuggestionVoteChoice,
+        for title: MediaTitle,
+        audience: WatchingAudience = .circle,
+        at date: Date = .now
+    ) {
+        if audience == .solo {
+            soloVotes.removeAll { $0.titleID == title.id }
+            soloVotes.append(SharedSuggestionVote(
+                titleID: title.id, memberID: SharedSpace.localMemberID, choice: choice, votedAt: date
+            ))
+            if choice == .like { _ = ensureTrackableTitleIndex(for: title.id) }
+            persist()
+            return
+        }
         let titleID = title.id
         let memberID = currentMemberID
         var votes = sharedSpace.suggestionVotes ?? []
@@ -148,7 +172,12 @@ extension AppModel {
     }
 
     /// Removes the current member's vote for a title (used by swipe Undo and grid heart toggle).
-    func clearSuggestionVote(for titleID: MediaTitle.ID) {
+    func clearSuggestionVote(for titleID: MediaTitle.ID, audience: WatchingAudience = .circle) {
+        if audience == .solo {
+            soloVotes.removeAll { $0.titleID == titleID }
+            persist()
+            return
+        }
         let memberID = currentMemberID
         guard var votes = sharedSpace.suggestionVotes else { return }
         votes.removeAll { $0.titleID == titleID && $0.memberID == memberID }
@@ -190,13 +219,7 @@ extension AppModel {
             tracked.personalWatchlist = true
             titles.append(tracked)
         }
-        if sharedSpace.resolvedMembershipState == .accepted, !sharedSpace.titleIDs.contains(title.id) {
-            sharedSpace.titleIDs.append(title.id)
-        }
-        storeSharedTitleMetadata(title)
-        prepareSharedTitleMetadataForSync()
         persist()
-        syncSharedStateSoon()
     }
 
     /// Moves votes cast before pairing under the current member's real ID.

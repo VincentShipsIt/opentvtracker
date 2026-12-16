@@ -207,7 +207,7 @@ struct PicksSwipeDeckView: View {
             }
             let wasOtherLiked = audience != .solo
                 && !model.suggestionVoteBoard.otherLikedMemberIDs(for: title.id).isEmpty
-            model.castSuggestionVote(choice, for: title)
+            model.castSuggestionVote(choice, for: title, audience: audience)
             swipeHistory.append(title.id)
             dragOffset = .zero
             isAnimatingOut = false
@@ -219,7 +219,7 @@ struct PicksSwipeDeckView: View {
 
     private func undoLastSwipe() {
         guard let lastID = swipeHistory.popLast() else { return }
-        model.clearSuggestionVote(for: lastID)
+        model.clearSuggestionVote(for: lastID, audience: audience)
     }
 }
 

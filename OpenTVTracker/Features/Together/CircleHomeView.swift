@@ -27,7 +27,7 @@ struct CircleHomeView: View {
 
                     if !matchedTitles.isEmpty {
                         posterStripSection(
-                            title: model.primaryPartner.map { "Matched with \($0.name)" } ?? "Matched",
+                            title: "Matches",
                             titles: matchedTitles
                         )
                     }

@@ -28,10 +28,25 @@ extension AppModel {
         let context = cloudSyncContext
         do {
             await CloudKitSyncCoordinator.shared.start()
+            guard sharedSpace.isCloudSharingEnabled, context == cloudSyncContext else { return }
             adoptPlaceholderSuggestionVotes()
             await applyCachedSharedState()
+            guard sharedSpace.isCloudSharingEnabled, context == cloudSyncContext else { return }
             prepareSharedTitleMetadataForSync()
-            guard let payload = try? JSONEncoder.openTV.encode(sharedSpace) else { return }
+            if let feed = CloudSyncPayloadCodec.feed(from: sharedSpace) {
+                try await CloudKitSyncCoordinator.shared.enqueue(
+                    payload: CloudSyncPayloadCodec.encode(feed),
+                    recordType: "PartnerSpaceState",
+                    stableID: CloudSyncPayloadCodec.feedID,
+                    zoneID: context.zoneID,
+                    parentStableID: "space-root",
+                    scope: context.scope
+                )
+                guard sharedSpace.isCloudSharingEnabled, context == cloudSyncContext else { return }
+            }
+            var snapshot = sharedSpace
+            snapshot.circleDrops = nil
+            let payload = try CloudSyncPayloadCodec.encode(snapshot)
             try await CloudKitSyncCoordinator.shared.enqueue(
                 payload: payload,
                 recordType: "PartnerSpaceState",
@@ -47,11 +62,14 @@ extension AppModel {
 
     private func applyCachedSharedState() async {
         let context = cloudSyncContext
-        guard let payload = await CloudKitSyncCoordinator.shared.cachedPayload(
-                stableID: "space-state",
-                scope: context.scope
-              ),
-              var remoteSpace = try? JSONDecoder.openTV.decode(SharedSpace.self, from: payload) else { return }
+        let state = await CloudKitSyncCoordinator.shared.cachedPayload(
+            recordID: CKRecord.ID(recordName: "space-state", zoneID: context.zoneID), scope: context.scope
+        )
+        let feed = await CloudKitSyncCoordinator.shared.cachedPayload(
+            recordID: CKRecord.ID(recordName: CloudSyncPayloadCodec.feedID, zoneID: context.zoneID), scope: context.scope
+        )
+        guard sharedSpace.isCloudSharingEnabled, context == cloudSyncContext else { return }
+        guard var remoteSpace = cachedSnapshot(state: state, feed: feed) else { return }
         let currentMemberID = sharedSpace.resolvedCurrentMemberID
         let newConversationEvents = newConversationEvents(in: remoteSpace)
         remoteSpace.members = mergingMembers(
@@ -90,6 +108,22 @@ extension AppModel {
             about: remoteSpace.activity,
             in: remoteSpace
         )
+    }
+
+    private func cachedSnapshot(state: Data?, feed: Data?) -> SharedSpace? {
+        let cachedSpace = state.flatMap { try? CloudSyncPayloadCodec.decode($0) }
+        let cachedFeed = feed.flatMap { try? CloudSyncPayloadCodec.decode($0) }
+        guard cachedSpace != nil || cachedFeed != nil else { return nil }
+        var remoteSpace = cachedSpace ?? sharedSpace
+        if let cachedFeed {
+            remoteSpace.circleDrops = CircleDropReconciler.merge(
+                remote: cachedFeed.circleDrops ?? [], local: remoteSpace.circleDrops ?? []
+            )
+            remoteSpace.titleMetadata = mergingTitleMetadata(
+                remote: remoteSpace.titleMetadata ?? [], local: cachedFeed.titleMetadata ?? []
+            )
+        }
+        return remoteSpace
     }
 
     private func newConversationEvents(
@@ -208,13 +242,5 @@ extension AppModel {
             ? .sharedDatabase
             : .privateDatabase
         return (zoneID, scope)
-    }
-}
-
-private extension JSONEncoder {
-    static var openTV: JSONEncoder {
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        return encoder
     }
 }

@@ -34,6 +34,7 @@ enum AppSpaceMode: String, CaseIterable, Hashable, Identifiable {
 }
 
 extension EnvironmentValues {
+    @Entry var watchingAudience: WatchingAudience = .couple
     @Entry var partnerSharingService: any PartnerSharingProviding = PreviewPartnerSharingService()
 }
 
@@ -72,6 +73,7 @@ struct RootTabView: View {
             }
         }
         .tint(.white)
+        .environment(\.watchingAudience, audience)
         .environment(\.partnerSharingService, partnerSharingService)
         .fullScreenCover(isPresented: $presentsFirstRun) {
             FirstRunView(partnerSharingService: partnerSharingService)

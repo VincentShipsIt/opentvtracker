@@ -4,7 +4,7 @@ struct LibraryHistoryView: View {
     @Environment(AppModel.self) private var model
     @AppStorage(BackupHealth.lastSuccessfulExportTimestampKey)
     private var lastSuccessfulBackupTimestamp = 0.0
-    let onOpenDiscover: () -> Void
+    let onOpenPicks: () -> Void
     let onOpenDataTools: () -> Void
 
     var body: some View {
@@ -21,7 +21,7 @@ struct LibraryHistoryView: View {
                     } description: {
                         Text("Mark a movie or episode watched to build your diary and viewing statistics.")
                     } actions: {
-                        Button("Find something to watch", systemImage: "magnifyingglass", action: onOpenDiscover)
+                        Button("Find something to watch", systemImage: "magnifyingglass", action: onOpenPicks)
                             .actionButton(prominent: true)
                     }
                 } else {
@@ -193,7 +193,7 @@ private struct LibraryDataOwnershipCard: View {
 
 #Preview {
     NavigationStack {
-        LibraryHistoryView(onOpenDiscover: {}, onOpenDataTools: {})
+        LibraryHistoryView(onOpenPicks: {}, onOpenDataTools: {})
             .environment(AppModel(store: MemoryLibraryStore(), seed: .sample))
     }
 }

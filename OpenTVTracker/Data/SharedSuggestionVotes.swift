@@ -226,19 +226,22 @@ struct SuggestionVoteBoard: Equatable, Sendable {
         }
     }
 
-    /// Titles both members liked, newest agreement first.
+    /// Titles liked by me and at least one other member, newest agreement first.
     var matchedTitleIDs: [MediaTitle.ID] {
         let candidates = Set(votes.map(\.titleID))
         return candidates
-            .filter { verdict(for: $0) == .match }
+            .filter { isMatched(for: $0) }
             .sorted { agreementDate(for: $0) > agreementDate(for: $1) }
     }
 
-    /// Titles the partner voted yes or maybe on that the current member has not answered.
+    /// A pass from a third member does not cancel another member’s invitation.
     var awaitingMyAnswerTitleIDs: [MediaTitle.ID] {
         let candidates = Set(votes.map(\.titleID))
         return candidates
-            .filter { verdict(for: $0) == .waitingForYou && partnerChoice(for: $0) != .pass }
+            .filter { titleID in
+                let choices = votesByMember(for: titleID)
+                return choices[currentMemberID] == nil && choices.values.contains { $0 != .pass }
+            }
             .sorted()
     }
 
@@ -252,8 +255,9 @@ struct SuggestionVoteBoard: Equatable, Sendable {
     }
 
     private func agreementDate(for titleID: MediaTitle.ID) -> Date {
-        votes
-            .filter { $0.titleID == titleID }
+        let likes = Set(likedMemberIDs(for: titleID))
+        return votes
+            .filter { $0.titleID == titleID && likes.contains($0.memberID) && $0.choice == .like }
             .map(\.votedAt)
             .max() ?? .distantPast
     }

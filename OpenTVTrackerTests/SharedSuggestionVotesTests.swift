@@ -355,3 +355,36 @@ final class SuggestionCardStatusTests: XCTestCase {
         )
     }
 }
+
+extension SharedSuggestionVotesTests {
+    func testThirdMemberPassDoesNotHideAnotherMembersMatchOrInvitation() {
+        let votes = [
+            vote(.like, member: viewer, title: "match"),
+            vote(.like, member: "alex", title: "match"),
+            vote(.pass, member: partner, title: "match", offset: 10),
+            vote(.maybe, member: "alex", title: "waiting"),
+            vote(.pass, member: partner, title: "waiting", offset: 10)
+        ]
+        XCTAssertEqual(board(votes).matchedTitleIDs, ["match"])
+        XCTAssertEqual(board(votes).awaitingMyAnswerTitleIDs, ["waiting"])
+        let changed = votes + [vote(.pass, member: "alex", title: "waiting", offset: 20)]
+        XCTAssertTrue(board(changed).awaitingMyAnswerTitleIDs.isEmpty)
+    }
+
+    func testMatchNamesAnActualLikerAndUpNextStaysPersonal() throws {
+        let model = AppModel(store: MemoryLibraryStore(), seed: .sample)
+        let title = try XCTUnwrap(model.titles.first)
+        model.sharedSpace.members = [model.currentMember,
+            SpaceMember(id: partner, name: "Sam", initials: "S", isCurrentUser: false),
+            SpaceMember(id: "alex", name: "Alex", initials: "A", isCurrentUser: false)]
+        model.sharedSpace.suggestionVotes = [
+            vote(.like, member: model.currentMemberID, title: title.id),
+            vote(.like, member: "alex", title: title.id),
+            vote(.pass, member: partner, title: title.id, offset: 10)
+        ]
+        XCTAssertEqual(model.matchingMember(for: title.id)?.id, "alex")
+        let before = model.sharedSpace
+        model.addMatchedTitleToUpNext(title)
+        XCTAssertEqual(model.sharedSpace, before)
+    }
+}

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct MediaDetailView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.watchingAudience) private var audience
     @Environment(\.partnerSharingService) private var partnerSharingService
     let titleID: MediaTitle.ID
     @State private var presentedTrailer: TrailerPresentation?
@@ -103,13 +104,13 @@ struct MediaDetailView: View {
     }
 
     private func quickSocialBar(_ title: MediaTitle) -> some View {
-        let isLiked = model.suggestionVoteBoard.myChoice(for: title.id) == .like
+        let isLiked = model.voteBoard(for: audience).myChoice(for: title.id) == .like
         return HStack(spacing: 10) {
             Button {
                 if isLiked {
-                    model.clearSuggestionVote(for: title.id)
+                    model.clearSuggestionVote(for: title.id, audience: audience)
                 } else {
-                    model.castSuggestionVote(.like, for: title)
+                    model.castSuggestionVote(.like, for: title, audience: audience)
                 }
             } label: {
                 Label(isLiked ? "Liked" : "Like", systemImage: isLiked ? "heart.fill" : "heart")

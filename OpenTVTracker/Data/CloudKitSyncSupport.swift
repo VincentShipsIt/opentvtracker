@@ -126,16 +126,14 @@ enum CloudSyncConflictResolver {
         mutation: CloudSyncMutation,
         into serverRecord: CKRecord
     ) -> CloudSyncMutation? {
-        guard mutation.recordType == "PartnerSpaceState",
+        guard mutation.recordID == serverRecord.recordID,
+              mutation.recordType == "PartnerSpaceState",
               let localPayload = mutation.payload,
               let serverPayload = serverRecord["payload"] as? Data,
               let localSpace = try? CloudSyncPayloadCodec.decode(localPayload),
-              let serverSpace = try? CloudSyncPayloadCodec.decode(serverPayload),
-              let mergedPayload = try? CloudSyncPayloadCodec.encode(
-                  LibraryBackupMerge.sharedSpace(imported: serverSpace, into: localSpace)
-              ) else {
-            return nil
-        }
+              let serverSpace = try? CloudSyncPayloadCodec.decode(serverPayload) else { return nil }
+        let merged = CloudSyncPayloadCodec.merge(server: serverSpace, local: localSpace)
+        guard let mergedPayload = try? CloudSyncPayloadCodec.encode(merged) else { return nil }
         let serverUpdatedAt = serverRecord["updatedAt"] as? Date ?? .distantPast
         return mutation.replacing(
             payload: mergedPayload,
@@ -145,6 +143,30 @@ enum CloudSyncConflictResolver {
 }
 
 enum CloudSyncPayloadCodec {
+    // Older clients replace space-state wholesale. Keep pitches in a sibling record
+    // under the same share root, using the existing PartnerSpaceState schema.
+    static let feedID = "circle-drops"
+
+    static func feed(from space: SharedSpace) -> SharedSpace? {
+        guard let drops = space.circleDrops, !drops.isEmpty else { return nil }
+        let ids = Set(drops.map(\.titleID))
+        return SharedSpace(
+            id: space.id, name: space.name, members: [], titleIDs: [], activity: [],
+            isCloudSharingEnabled: true,
+            titleMetadata: space.titleMetadata?.filter { ids.contains($0.id) },
+            circleDrops: drops
+        )
+    }
+
+    static func merge(server: SharedSpace, local: SharedSpace) -> SharedSpace {
+        var merged = LibraryBackupMerge.sharedSpace(imported: server, into: local)
+        merged.circleDrops = CircleDropReconciler.merge(remote: server.circleDrops ?? [], local: local.circleDrops ?? [])
+        merged.suggestionVotes = SuggestionVoteReconciler.merge(
+            remote: server.suggestionVotes ?? [], local: local.suggestionVotes ?? []
+        )
+        return merged
+    }
+
     static func encode(_ space: SharedSpace) throws -> Data {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
