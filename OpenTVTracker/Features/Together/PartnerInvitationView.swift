@@ -31,41 +31,37 @@ struct PartnerInvitationView: View {
             ZStack {
                 AmbientBackdrop()
                 ScrollView {
-                    VStack(spacing: 24) {
-                        Image(systemName: "person.2.badge.gearshape.fill")
-                            .font(.system(size: 54))
-                            .foregroundStyle(.tint)
-                            .accessibilityHidden(true)
+                    VStack(spacing: 28) {
+                        OpenTVMark()
+                            .padding(.top, 36)
 
-                        VStack(spacing: 8) {
-                            Text("Connect someone to \(space.name)")
-                                .font(.title2.weight(.bold))
+                        VStack(spacing: 12) {
+                            Text(space.name)
+                                .font(.largeTitle.bold())
                             Text(invitationDescription)
-                                .multilineTextAlignment(.center)
+                                .font(.body)
                                 .foregroundStyle(.secondary)
                         }
+                        .multilineTextAlignment(.center)
 
-                        GlassSurface(cornerRadius: AppTheme.compactRadius) {
-                            VStack(alignment: .leading, spacing: 12) {
-                                Label("No OpenTV password", systemImage: "checkmark.circle")
-                                Label("Invitation-only iCloud share", systemImage: "lock.shield")
-                                Label("Separate from your personal library", systemImage: "rectangle.on.rectangle.slash")
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(16)
-                        }
-
-                        nearbyPairingActions
-
-                        if model.sharedSpace.isCurrentUserShareOwner != false {
-                            VStack(spacing: 10) {
-                                Text("OR SEND A LINK")
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(.secondary)
+                        if availability == .available {
+                            if model.sharedSpace.isCurrentUserShareOwner != false {
                                 invitationLinksList
                                 invitationAction
                             }
+                            nearbyPairingActions
+                        } else if availability == nil {
+                            ProgressView("Checking iCloud…")
+                        } else {
+                            Button("Check again") {
+                                Task { await refreshAvailability() }
+                            }
+                            .actionButton(prominent: true)
                         }
+
+                        Label("Your personal library stays private.", systemImage: "lock.fill")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
 
                         if model.sharedSpace.isCurrentUserShareOwner == true,
                            model.sharedSpace.isCloudSharingEnabled {
@@ -94,16 +90,14 @@ struct PartnerInvitationView: View {
                     .padding(.vertical, 8)
                 }
             }
-            // This sheet is presented from its own environment root, so without this the
-            // backdrop falls back to the personal hue while every control on it is tinted
-            // for the shared space.
-            .environment(\.appSpaceMode, .shared)
             .navigationTitle("Connect partner")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .topBarTrailing) {
                     Button("Done") { dismiss() }
+                        .fontWeight(.semibold)
                 }
+                .sharedBackgroundVisibility(.hidden)
             }
             .task {
                 await refreshAvailability()
@@ -131,11 +125,8 @@ struct PartnerInvitationView: View {
                 }
             }
         }
-        // A sheet inherits the environment of whatever presented it, and this one is
-        // presented from onboarding as well as from the shared space. It belongs to the
-        // shared space either way, so it declares that tint rather than inheriting a
-        // personal one.
-        .tint(AppSpaceMode.shared.accent)
+        .presentationBackground(.black)
+        .tint(.white)
     }
 }
 
@@ -154,17 +145,19 @@ private extension PartnerInvitationView {
                             .frame(maxWidth: .infinity)
                     }
                 }
-                .adaptiveGlassButton(prominent: true)
+                .actionButton()
                 .disabled(isWorking || availability != .available)
                 .accessibilityHint("Creates a fresh private invitation and a secure code to connect a nearby partner's iPhone")
             }
 
             if !model.sharedSpace.isCloudSharingEnabled {
-                Button("Join partner nearby", systemImage: "iphone.radiowaves.left.and.right") {
+                Button {
                     nearbyPairingRoute = .join
+                } label: {
+                    Label("Join partner nearby", systemImage: "iphone.radiowaves.left.and.right")
+                        .frame(maxWidth: .infinity)
                 }
-                .frame(maxWidth: .infinity)
-                .adaptiveGlassButton()
+                .actionButton()
                 .disabled(isWorking || availability != .available)
                 .accessibilityHint("Finds a partner who is showing a nearby pairing code")
             }
@@ -174,7 +167,7 @@ private extension PartnerInvitationView {
     @ViewBuilder
     private var invitationLinksList: some View {
         if !invitationLinks.isEmpty {
-            GlassSurface(cornerRadius: AppTheme.compactRadius) {
+            ContentPanel(cornerRadius: AppTheme.compactRadius) {
                 VStack(alignment: .leading, spacing: 12) {
                     ForEach(Array(invitationLinks.enumerated()), id: \.element.id) { index, link in
                         HStack(alignment: .center, spacing: 12) {
@@ -217,28 +210,28 @@ private extension PartnerInvitationView {
                     .frame(maxWidth: .infinity)
             }
         }
-        .adaptiveGlassButton(prominent: true)
+        .actionButton(prominent: true)
         .disabled(isWorking || availability != .available)
     }
 
     private var actionTitle: String {
-        switch availability {
-        case .available:
-            invitationLinks.isEmpty ? "Create private invitation" : "Create another invitation"
-        case .iCloudAccountRequired: "Sign in to iCloud first"
-        case .notConfigured: "Configure the iCloud container"
-        case nil: "Checking iCloud…"
-        }
+        invitationLinks.isEmpty ? "Create private invitation" : "Create another invitation"
     }
 
     private var invitationDescription: String {
         switch availability {
         case .iCloudAccountRequired:
-            "Open Settings and sign in to iCloud, then return here. Your personal library stays local."
+            "Sign in to iCloud in Settings to share picks with a partner."
         case .notConfigured:
-            "Select your Apple Developer team and enable the OpenTV CloudKit container for this app target."
-        default:
-            "Pair nearby without sending a link. OpenTV securely hands off the invitation, then iCloud keeps your shared space in sync."
+            "iCloud sharing is unavailable in this version of OpenTV."
+        case .available:
+            if model.sharedSpace.isCurrentUserShareOwner == false {
+                "You’re sharing picks with your partner through iCloud."
+            } else {
+                "Invite someone to see which shows you both like. Share a private link or pair your iPhones nearby."
+            }
+        case nil:
+            "Share picks and see which shows you both like."
         }
     }
 

@@ -60,7 +60,7 @@ struct CommunityReviewsView: View {
                 Button("Try again") {
                     Task { await loadNextPage() }
                 }
-                .adaptiveGlassButton(prominent: true)
+                .actionButton(prominent: true)
             }
         } else {
             ContentUnavailableView(
@@ -74,7 +74,7 @@ struct CommunityReviewsView: View {
     @ViewBuilder
     private var paginationAction: some View {
         if let errorMessage {
-            GlassSurface(cornerRadius: AppTheme.compactRadius, tint: .orange) {
+            ContentPanel(cornerRadius: AppTheme.compactRadius) {
                 VStack(alignment: .leading, spacing: 12) {
                     Label("More reviews could not be loaded", systemImage: "exclamationmark.triangle.fill")
                         .font(.headline)
@@ -84,7 +84,7 @@ struct CommunityReviewsView: View {
                     Button("Try again") {
                         Task { await loadNextPage() }
                     }
-                    .adaptiveGlassButton()
+                    .actionButton()
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(16)
@@ -103,7 +103,7 @@ struct CommunityReviewsView: View {
                 .frame(maxWidth: .infinity)
             }
             .controlSize(.large)
-            .adaptiveGlassButton()
+            .actionButton()
             .disabled(isLoading)
         }
     }

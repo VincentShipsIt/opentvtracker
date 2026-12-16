@@ -31,21 +31,20 @@ struct AppSettingsView: View {
                 }
 
                 Section {
-                    LabeledContent("Switch spaces") {
-                        Text("Shake this iPhone, or tap the people icon at the top left")
+                    LabeledContent("Watching audience") {
+                        Text("Tap Us, Circle, or Solo at the top left")
                     }
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("settings.space-switch")
                 } header: {
-                    Text("Personal and Shared")
+                    Text("Us, Circle, and Solo")
                 } footer: {
-                    Text("The people icon sits at the top left of Today, Discover, and Library. Shake is the same switch.")
+                    Text("Switch anytime from the top-left pill on Picks, Agent, Circle, or Up Next.")
                 }
 
                 Section {
                     NavigationLink {
                         ViewingDiaryView()
-                            .environment(\.appSpaceMode, .personal)
                     } label: {
                         Label("Viewing diary", systemImage: "book")
                     }
@@ -53,7 +52,6 @@ struct AppSettingsView: View {
 
                     NavigationLink {
                         ViewingAnalyticsView(scope: .personal)
-                            .environment(\.appSpaceMode, .personal)
                     } label: {
                         Label("Viewing statistics", systemImage: "chart.bar")
                     }

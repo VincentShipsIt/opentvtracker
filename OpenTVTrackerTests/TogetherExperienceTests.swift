@@ -155,3 +155,101 @@ final class TogetherExperienceTests: XCTestCase {
         )
     }
 }
+
+extension TogetherExperienceTests {
+    func testSoloVoteSurvivesReloadWithoutTouchingSharedVotes() throws {
+        let model = AppModel(store: MemoryLibraryStore(), seed: .sample)
+        let title = try XCTUnwrap(model.titles.first)
+        model.castSuggestionVote(.pass, for: title, audience: .circle)
+        let before = model.sharedSpace
+        model.castSuggestionVote(.like, for: title, audience: .solo)
+        let data = try JSONEncoder().encode(model.snapshot)
+        let reloaded = AppModel(store: MemoryLibraryStore(), seed: try JSONDecoder().decode(LibrarySnapshot.self, from: data))
+        XCTAssertEqual(reloaded.voteBoard(for: .solo).myChoice(for: title.id), .like)
+        XCTAssertEqual(reloaded.suggestionVoteBoard.myChoice(for: title.id), .pass)
+        reloaded.clearSuggestionVote(for: title.id, audience: .solo)
+        XCTAssertNil(reloaded.voteBoard(for: .solo).myChoice(for: title.id))
+        XCTAssertEqual(reloaded.sharedSpace, before)
+    }
+
+    func testJoiningAnotherOwnerDoesNotForwardCircleData() throws {
+        let model = AppModel(store: MemoryLibraryStore(), seed: .sample)
+        model.dropToCircle(try XCTUnwrap(model.titles.first), note: "Private")
+        var space = model.sharedSpace
+        space.isCloudSharingEnabled = true
+        space.isCurrentUserShareOwner = false
+        space.cloudZoneName = "same-name"
+        space.cloudOwnerName = "first"
+        let same = PartnerShareLocation(zoneName: "same-name", ownerName: "first")
+        XCTAssertEqual(space.joining(same, as: model.currentMember), space)
+        let other = PartnerShareLocation(zoneName: "same-name", ownerName: "second")
+        let joined = space.joining(other, as: model.currentMember)
+        XCTAssertNil(joined.circleDrops)
+        XCTAssertNil(joined.suggestionVotes)
+        XCTAssertNil(joined.titleMetadata)
+        XCTAssertEqual(joined.cloudOwnerName, "second")
+    }
+}
+
+extension TogetherExperienceTests {
+    func testUndoWinsAgainstCachedLikeAndAllowsAnotherVote() throws {
+        let model = AppModel(store: MemoryLibraryStore(), seed: .sample)
+        let title = try XCTUnwrap(model.titles.first)
+        model.castSuggestionVote(.like, for: title)
+        let server = model.sharedSpace
+        model.clearSuggestionVote(for: title.id)
+        let undo = try CloudSyncPayloadCodec.decode(CloudSyncPayloadCodec.encode(model.sharedSpace))
+        model.sharedSpace = CloudSyncPayloadCodec.merge(server: server, local: undo)
+        XCTAssertNil(model.suggestionVoteBoard.myChoice(for: title.id))
+        model.castSuggestionVote(.like, for: title)
+        model.sharedSpace = CloudSyncPayloadCodec.merge(server: undo, local: model.sharedSpace)
+        XCTAssertEqual(model.suggestionVoteBoard.myChoice(for: title.id), .like)
+    }
+
+    func testSearchOnlyPitchRemainsAccessibleAfterSearchClears() throws {
+        let model = AppModel(store: MemoryLibraryStore(), seed: .empty)
+        let title = try XCTUnwrap(LibrarySnapshot.sample.titles.first)
+        model.catalogSearchResults = [title]
+        model.dropToCircle(title, note: "Tonight?")
+        model.catalogSearchResults = []
+        XCTAssertEqual(model.mediaTitle(withID: title.id)?.title, title.title)
+    }
+
+    func testPicksRespectsServicesFormatAndSearchRelevance() throws {
+        var seed = LibrarySnapshot.empty
+        seed.selectedProviderIDs = [StreamingProvider.netflix.id]
+        let model = AppModel(store: MemoryLibraryStore(), seed: seed)
+        var remote = Array(LibrarySnapshot.sample.titles.prefix(3))
+        XCTAssertEqual(remote.count, 3)
+        for index in remote.indices {
+            remote[index].kind = .series
+            remote[index].providers = [.netflix]
+        }
+        remote[1].providers = [.appleTV]
+        model.catalogSearchResults = remote + remote
+        model.catalogSearchQuery = "fuzzy"
+        var filter = PicksFilterState()
+        filter.kind = .movie
+        XCTAssertTrue(model.rankedPicks(for: .solo, filter: filter, excludeVoted: false, searchText: "fuzzy").isEmpty)
+        filter.kind = .series
+        let results = model.rankedPicks(for: .solo, filter: filter, excludeVoted: false, searchText: "fuzzy")
+        XCTAssertEqual(results.map(\.id), [remote[0].id, remote[2].id])
+        model.titles = [remote[1]]
+        XCTAssertTrue(model.rankedPicks(for: .solo, filter: filter, excludeVoted: false).isEmpty)
+    }
+
+    func testDeckExcludesDismissedAndCaughtUpWhileGridKeepsThem() {
+        var seed = LibrarySnapshot.sample
+        seed.selectedProviderIDs = []
+        seed.titles = Array(seed.titles.prefix(2))
+        seed.titles[0].isDismissed = true
+        seed.titles[1].state = .caughtUp
+        let model = AppModel(store: MemoryLibraryStore(), seed: seed)
+        XCTAssertTrue(model.rankedPicks(for: .solo, filter: .init(), excludeVoted: true).isEmpty)
+        XCTAssertEqual(model.rankedPicks(for: .solo, filter: .init(), excludeVoted: false).count, 2)
+        XCTAssertTrue(PicksRuntimeFilter.short.matches(40))
+        XCTAssertFalse(PicksRuntimeFilter.standard.matches(40))
+        XCTAssertTrue(PicksRuntimeFilter.standard.matches(65))
+        XCTAssertFalse(PicksRuntimeFilter.feature.matches(65))
+    }
+}

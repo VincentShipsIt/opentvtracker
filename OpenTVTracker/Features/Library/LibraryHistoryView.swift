@@ -4,7 +4,7 @@ struct LibraryHistoryView: View {
     @Environment(AppModel.self) private var model
     @AppStorage(BackupHealth.lastSuccessfulExportTimestampKey)
     private var lastSuccessfulBackupTimestamp = 0.0
-    let onOpenDiscover: () -> Void
+    let onOpenPicks: () -> Void
     let onOpenDataTools: () -> Void
 
     var body: some View {
@@ -21,8 +21,8 @@ struct LibraryHistoryView: View {
                     } description: {
                         Text("Mark a movie or episode watched to build your diary and viewing statistics.")
                     } actions: {
-                        Button("Find something to watch", systemImage: "magnifyingglass", action: onOpenDiscover)
-                            .adaptiveGlassButton(prominent: true)
+                        Button("Find something to watch", systemImage: "magnifyingglass", action: onOpenPicks)
+                            .actionButton(prominent: true)
                     }
                 } else {
                     NavigationLink {
@@ -70,7 +70,7 @@ private struct LibraryPrivacyHeader: View {
     let member: SpaceMember
 
     var body: some View {
-        GlassSurface(tint: .indigo) {
+        ContentPanel {
             Group {
                 if dynamicTypeSize.isAccessibilitySize {
                     VStack(alignment: .leading, spacing: 14) {
@@ -120,7 +120,7 @@ private struct ViewingDiaryPreviewCard: View {
     let latestDate: Date?
 
     var body: some View {
-        GlassSurface(tint: .purple) {
+        ContentPanel {
             HStack(spacing: 16) {
                 Image(systemName: "calendar.badge.clock")
                     .font(.title)
@@ -158,7 +158,7 @@ private struct LibraryDataOwnershipCard: View {
 
     var body: some View {
         Button(action: action) {
-            GlassSurface(tint: .teal) {
+            ContentPanel {
                 HStack(spacing: 16) {
                     Image(systemName: "externaldrive.fill.badge.plus")
                         .font(.title)
@@ -193,7 +193,7 @@ private struct LibraryDataOwnershipCard: View {
 
 #Preview {
     NavigationStack {
-        LibraryHistoryView(onOpenDiscover: {}, onOpenDataTools: {})
+        LibraryHistoryView(onOpenPicks: {}, onOpenDataTools: {})
             .environment(AppModel(store: MemoryLibraryStore(), seed: .sample))
     }
 }

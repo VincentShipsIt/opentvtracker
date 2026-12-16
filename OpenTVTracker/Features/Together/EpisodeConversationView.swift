@@ -51,7 +51,7 @@ struct EpisodeConversationView: View {
     }
 
     private var emptyThread: some View {
-        GlassSurface(cornerRadius: AppTheme.compactRadius, tint: .pink) {
+        ContentPanel(cornerRadius: AppTheme.compactRadius) {
             VStack(alignment: .leading, spacing: 12) {
                 Label("No shared watch event yet", systemImage: "bubble.left.and.bubble.right")
                     .font(.headline)
@@ -66,7 +66,7 @@ struct EpisodeConversationView: View {
                         episode: episode
                     )
                 }
-                .adaptiveGlassButton(prominent: true)
+                .actionButton(prominent: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(16)
@@ -74,7 +74,7 @@ struct EpisodeConversationView: View {
     }
 
     private var spoilerGate: some View {
-        GlassSurface(cornerRadius: AppTheme.compactRadius, tint: .orange) {
+        ContentPanel(cornerRadius: AppTheme.compactRadius) {
             VStack(alignment: .leading, spacing: 12) {
                 Label("Conversation hidden until you watch", systemImage: "eye.slash.fill")
                     .font(.headline)
@@ -84,7 +84,7 @@ struct EpisodeConversationView: View {
                 Button("Reveal spoilers", systemImage: "eye.fill") {
                     revealsSpoilers = true
                 }
-                .adaptiveGlassButton()
+                .actionButton()
                 .accessibilityHint("Shows private notes and reactions for this episode")
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -137,7 +137,7 @@ private struct EpisodeConversationContent: View {
     let onEnableNotifications: () -> Void
 
     var body: some View {
-        GlassSurface(cornerRadius: AppTheme.compactRadius, tint: .pink) {
+        ContentPanel(cornerRadius: AppTheme.compactRadius) {
             VStack(alignment: .leading, spacing: 16) {
                 watchEventHeader
                 reactionPicker

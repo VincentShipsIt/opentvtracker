@@ -164,7 +164,7 @@ struct EpisodeDetailView: View {
                 .frame(maxWidth: .infinity)
             }
             .controlSize(.large)
-            .adaptiveGlassButton(prominent: !isWatched)
+            .actionButton(prominent: !isWatched)
             .accessibilityIdentifier("episode.mark-watched")
 
             Button {
@@ -181,7 +181,7 @@ struct EpisodeDetailView: View {
                 .frame(maxWidth: .infinity)
             }
             .controlSize(.large)
-            .adaptiveGlassButton()
+            .actionButton()
             .disabled(arePreviousWatched)
         }
     }
@@ -240,7 +240,7 @@ struct EpisodeDetailView: View {
         return VStack(alignment: .leading, spacing: 12) {
             SectionHeading(title: "Episode details")
 
-            GlassSurface(cornerRadius: AppTheme.compactRadius) {
+            ContentPanel(cornerRadius: AppTheme.compactRadius) {
                 VStack(spacing: 0) {
                     DetailRow(label: "Air date", value: airDateLabel(for: episode))
                     Divider().padding(.leading, 16)
@@ -282,7 +282,7 @@ private struct EpisodeDiarySection: View {
                 NavigationLink {
                     ViewingDiaryEditorView(target: target)
                 } label: {
-                    GlassSurface(cornerRadius: AppTheme.compactRadius, tint: .indigo) {
+                    ContentPanel(cornerRadius: AppTheme.compactRadius) {
                         HStack(spacing: 12) {
                             Image(systemName: "book.pages.fill")
                                 .font(.title3)
@@ -304,7 +304,7 @@ private struct EpisodeDiarySection: View {
                 }
                 .buttonStyle(.plain)
             } else {
-                GlassSurface(cornerRadius: AppTheme.compactRadius) {
+                ContentPanel(cornerRadius: AppTheme.compactRadius) {
                     Label(
                         "Mark this episode watched to unlock private notes and ratings",
                         systemImage: "eye.slash.fill"
@@ -348,7 +348,7 @@ private struct EpisodeStorySection: View {
         VStack(alignment: .leading, spacing: 12) {
             SectionHeading(title: "Story")
 
-            GlassSurface(cornerRadius: AppTheme.compactRadius) {
+            ContentPanel(cornerRadius: AppTheme.compactRadius) {
                 if revealsDetails {
                     Text(episode.overview?.nilIfBlank ?? "No episode description is available yet.")
                         .font(.body)

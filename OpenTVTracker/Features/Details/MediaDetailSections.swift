@@ -48,7 +48,7 @@ struct MediaEpisodeSection: View {
                     title: "Episodes",
                     subtitle: "Air dates and runtimes from \(title.metadataSource?.displayName ?? "the catalog")"
                 )
-                GlassSurface(cornerRadius: AppTheme.compactRadius, tint: .orange) {
+                ContentPanel(cornerRadius: AppTheme.compactRadius) {
                     VStack(alignment: .leading, spacing: 12) {
                         Label("Episode list unavailable", systemImage: "exclamationmark.triangle.fill")
                             .font(.headline)
@@ -58,7 +58,7 @@ struct MediaEpisodeSection: View {
                         Button("Try again") {
                             Task { await model.refreshCatalogDetails(for: title.id) }
                         }
-                        .adaptiveGlassButton()
+                        .actionButton()
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(16)
@@ -129,7 +129,7 @@ private struct RatingSourceCard: View {
     let rating: Double
 
     var body: some View {
-        GlassSurface(cornerRadius: AppTheme.compactRadius) {
+        ContentPanel(cornerRadius: AppTheme.compactRadius) {
             VStack(alignment: .leading, spacing: 5) {
                 Text(source)
                     .font(.caption.weight(.semibold))

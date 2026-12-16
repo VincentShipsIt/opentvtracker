@@ -2,8 +2,8 @@ import SwiftUI
 
 enum AppTheme {
     static let horizontalPadding: CGFloat = 20
-    static let cardRadius: CGFloat = 24
-    static let compactRadius: CGFloat = 16
+    static let cardRadius: CGFloat = 16
+    static let compactRadius: CGFloat = 12
     static let sectionSpacing: CGFloat = 28
 
     /// Gap between stacked chrome controls that belong to one another — a screen title
@@ -260,27 +260,8 @@ extension View {
 }
 
 struct AmbientBackdrop: View {
-    @Environment(\.appSpaceMode) private var spaceMode
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
     var body: some View {
-        ZStack {
-            Color(.systemBackground)
-            RadialGradient(
-                colors: [spaceMode.accent.opacity(0.22), .clear],
-                center: .topTrailing,
-                startRadius: 20,
-                endRadius: 420
-            )
-            LinearGradient(
-                colors: [Color.clear, spaceMode.ambientWash.opacity(0.12)],
-                startPoint: .top,
-                endPoint: .bottomLeading
-            )
-        }
-        .ignoresSafeArea()
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: spaceMode)
-        .accessibilityHidden(true)
+        Color.black.ignoresSafeArea().accessibilityHidden(true)
     }
 }
 

@@ -2,7 +2,7 @@ import SwiftUI
 
 struct TogetherSharedLibraryEmptyState: View {
     var body: some View {
-        GlassSurface(tint: .indigo) {
+        ContentPanel {
             VStack(spacing: 16) {
                 Image(systemName: "rectangle.stack.badge.plus")
                     .font(.system(.largeTitle, design: .rounded, weight: .bold))
@@ -21,7 +21,7 @@ struct TogetherSharedLibraryEmptyState: View {
                         .frame(maxWidth: .infinity)
                 }
                 .controlSize(.large)
-                .adaptiveGlassButton(prominent: true)
+                .actionButton(prominent: true)
                 .accessibilityIdentifier("together.add-shared-title")
             }
             .frame(maxWidth: .infinity)
@@ -43,7 +43,7 @@ struct TogetherSharedUpNextSection: View {
             )
 
             NavigationLink(value: title) {
-                GlassSurface(cornerRadius: AppTheme.compactRadius, tint: Color(hex: title.palette.primaryHex)) {
+                ContentPanel(cornerRadius: AppTheme.compactRadius) {
                     VStack(alignment: .leading, spacing: 16) {
                         HStack(spacing: 14) {
                             PosterArtwork(title: title, cornerRadius: 10)
@@ -90,7 +90,7 @@ struct TogetherSharedUpNextSection: View {
                 Label("Add another shared title", systemImage: "plus")
                     .frame(maxWidth: .infinity)
             }
-            .adaptiveGlassButton()
+            .actionButton()
             .accessibilityIdentifier("together.add-shared-title")
         }
     }
@@ -277,7 +277,7 @@ private struct SharedTitlePickerRow: View {
                 model.toggleTogether(title.id)
             }
             .labelStyle(.iconOnly)
-            .adaptiveGlassButton(prominent: true)
+            .actionButton(prominent: true)
             .accessibilityLabel("Add \(title.title) to the shared watchlist")
         }
         .padding(.vertical, 4)

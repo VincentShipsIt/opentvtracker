@@ -81,7 +81,7 @@ struct TrackingEditorView: View {
             SectionHeading(title: "Episodes")
 
             if let nextEpisode {
-                GlassSurface(cornerRadius: AppTheme.compactRadius) {
+                ContentPanel(cornerRadius: AppTheme.compactRadius) {
                     VStack(alignment: .leading, spacing: 14) {
                         HStack(alignment: .top, spacing: 13) {
                             Group {
@@ -120,12 +120,12 @@ struct TrackingEditorView: View {
                                 .frame(maxWidth: .infinity)
                         }
                         .controlSize(.large)
-                        .adaptiveGlassButton(prominent: true)
+                        .actionButton(prominent: true)
                     }
                     .padding(14)
                 }
             } else if totalEpisodeCount > 0 {
-                GlassSurface(cornerRadius: AppTheme.compactRadius, tint: .green) {
+                ContentPanel(cornerRadius: AppTheme.compactRadius) {
                     Label("All episodes watched", systemImage: "checkmark.seal.fill")
                         .font(.headline)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -139,7 +139,7 @@ struct TrackingEditorView: View {
                         .frame(maxWidth: .infinity)
                 }
                 .controlSize(.large)
-                .adaptiveGlassButton()
+                .actionButton()
             }
         }
     }
@@ -155,7 +155,7 @@ struct TrackingEditorView: View {
         NavigationLink {
             PersonalNoteEditorView(title: currentTitle)
         } label: {
-            GlassSurface(cornerRadius: AppTheme.compactRadius) {
+            ContentPanel(cornerRadius: AppTheme.compactRadius) {
                 HStack(spacing: 12) {
                     Image(systemName: currentTitle.notes == nil ? "note.text.badge.plus" : "note.text")
                         .font(.title3)
@@ -189,7 +189,7 @@ struct TrackingEditorView: View {
         }
         .frame(maxWidth: .infinity)
         .controlSize(.large)
-        .adaptiveGlassButton()
+        .actionButton()
         .accessibilityValue("\(currentTitle.completedRewatches) rewatches recorded")
     }
 
@@ -197,7 +197,7 @@ struct TrackingEditorView: View {
         NavigationLink {
             ViewingDiaryEditorView(target: .title(titleID: currentTitle.id))
         } label: {
-            GlassSurface(cornerRadius: AppTheme.compactRadius) {
+            ContentPanel(cornerRadius: AppTheme.compactRadius) {
                 HStack(spacing: 12) {
                     Image(systemName: "calendar.badge.clock")
                         .font(.title3)

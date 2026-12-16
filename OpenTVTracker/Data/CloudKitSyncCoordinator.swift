@@ -57,8 +57,8 @@ actor CloudKitSyncCoordinator {
         try await worker(for: scope).enqueue(tombstone)
     }
 
-    func cachedPayload(stableID: String, scope: CloudDatabaseScope) async -> Data? {
-        await worker(for: scope).cachedPayload(stableID: stableID)
+    func cachedPayload(recordID: CKRecord.ID, scope: CloudDatabaseScope) async -> Data? {
+        await worker(for: scope).cachedPayload(recordID: recordID)
     }
 
     func purge(scope: CloudDatabaseScope) async {
@@ -131,8 +131,8 @@ private final class CloudKitSyncWorker: CKSyncEngineDelegate, @unchecked Sendabl
         try await engine.sendChanges(.init(scope: .recordIDs([mutation.recordID])))
     }
 
-    func cachedPayload(stableID: String) async -> Data? {
-        await store.cachedPayload(stableID: stableID)
+    func cachedPayload(recordID: CKRecord.ID) async -> Data? {
+        await store.cachedPayload(recordID: recordID)
     }
 
     func purge() async {
@@ -147,7 +147,7 @@ private final class CloudKitSyncWorker: CKSyncEngineDelegate, @unchecked Sendabl
         case .fetchedRecordZoneChanges(let changes):
             for modification in changes.modifications {
                 await store.cache(modification.record)
-                if modification.record.recordID.recordName == "space-state" {
+                if ["space-state", CloudSyncPayloadCodec.feedID].contains(modification.record.recordID.recordName) {
                     NotificationCenter.default.post(name: .openTVCloudSharedStateChanged, object: nil)
                 }
             }

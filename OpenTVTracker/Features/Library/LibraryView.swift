@@ -2,7 +2,9 @@ import SwiftUI
 
 struct LibraryView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
     @Binding var selectedTab: AppTab
+    var showsDismissButton = false
     @State private var section: LibrarySection = .titles
     @State private var shelf: LibraryShelf = .keepWatching
     @State private var presentedSheet: LibrarySheet?
@@ -19,24 +21,20 @@ struct LibraryView: View {
                         LibraryTitlesView(
                             titles: model.titles.filter(shelf.includes),
                             shelf: shelf,
-                            onOpenDiscover: openDiscover,
+                            onOpenPicks: openPicks,
                             onSelectShelf: { shelf = $0 }
                         )
                     case .lists:
                         CustomListsView()
                     case .history:
                         LibraryHistoryView(
-                            onOpenDiscover: openDiscover,
+                            onOpenPicks: openPicks,
                             onOpenDataTools: { presentedSheet = .dataTools }
                         )
                     }
                 }
             }
             .suspendsSpaceSwitchWhenCovered()
-            // Same shape as Today and Discover: system large title, one row of icons in
-            // the trailing toolbar group, nothing duplicated in the scroll content. The
-            // old screen stacked a hand-rolled title bar, a segmented control, and the
-            // shelf pills into four tiers of chrome before a single title appeared.
             .navigationTitle(section.navigationTitle)
             .navigationBarTitleDisplayMode(.large)
             .accessibilityIdentifier("library.root")
@@ -45,6 +43,11 @@ struct LibraryView: View {
             }
             .spaceModeToolbar()
             .toolbar {
+                if showsDismissButton {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Done") { dismiss() }
+                    }
+                }
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     LibrarySectionMenu(selection: $section)
 
@@ -69,8 +72,9 @@ struct LibraryView: View {
         }
     }
 
-    private func openDiscover() {
-        selectedTab = .discover
+    private func openPicks() {
+        if showsDismissButton { dismiss() }
+        selectedTab = .picks
     }
 }
 
@@ -175,8 +179,8 @@ enum LibraryShelf: String, CaseIterable, Identifiable {
 
     var emptyDescription: String {
         switch self {
-        case .keepWatching: "Start a title from Discover and it will appear here."
-        case .watchlist: "Save something from Discover for later."
+        case .keepWatching: "Start a title from Picks and it will appear here."
+        case .watchlist: "Save something from Picks for later."
         case .paused: "Pause a title when you want to keep your place without seeing it in Keep Watching."
         case .completed: "Mark a movie or finished series watched to build your private history."
         case .caughtUp: "Continuing series with every released episode watched will appear here."
@@ -187,7 +191,7 @@ enum LibraryShelf: String, CaseIterable, Identifiable {
     var emptyActionTitle: String {
         switch self {
         case .paused, .caughtUp, .dropped: "Show Keep Watching"
-        case .keepWatching, .watchlist, .completed: "Browse Discover"
+        case .keepWatching, .watchlist, .completed: "Browse Picks"
         }
     }
 
@@ -319,7 +323,7 @@ private struct LibraryShelfPicker: View {
 private struct LibraryTitlesView: View {
     let titles: [MediaTitle]
     let shelf: LibraryShelf
-    let onOpenDiscover: () -> Void
+    let onOpenPicks: () -> Void
     let onSelectShelf: (LibraryShelf) -> Void
 
     var body: some View {
@@ -330,7 +334,7 @@ private struct LibraryTitlesView: View {
                 Text(shelf.emptyDescription)
             } actions: {
                 Button(shelf.emptyActionTitle, systemImage: emptyActionSymbol, action: emptyAction)
-                    .adaptiveGlassButton(prominent: true)
+                    .actionButton(prominent: true)
             }
             .frame(maxHeight: .infinity)
         } else {
@@ -354,7 +358,7 @@ private struct LibraryTitlesView: View {
         if let destination = shelf.emptyActionShelf {
             onSelectShelf(destination)
         } else {
-            onOpenDiscover()
+            onOpenPicks()
         }
     }
 }
@@ -388,7 +392,7 @@ struct LibraryRow: View {
 }
 
 #Preview {
-    LibraryView(selectedTab: .constant(.library))
+    LibraryView(selectedTab: .constant(.upNext))
         .environment(AppModel(store: MemoryLibraryStore(), seed: .sample))
         .environment(\.allowsRemoteArtwork, false)
 }

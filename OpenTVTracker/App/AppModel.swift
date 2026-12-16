@@ -24,6 +24,7 @@ final class AppModel {
     var titles: [MediaTitle] = [] {
         didSet { rebuildTitleIndex() }
     }
+    var soloVotes: [SharedSuggestionVote] = []
     var sharedSpace: SharedSpace
     var diaryEntries: [ViewingDiaryEntry]
     var lists: [MediaList]
@@ -161,6 +162,7 @@ final class AppModel {
             importResolutionAliases: importResolutionAliases,
             traktSyncState: traktSyncState,
             hasCompletedFirstRun: hasCompletedFirstRun,
+            soloVotes: soloVotes.isEmpty ? nil : soloVotes,
             lists: lists
         )
     }
@@ -338,6 +340,7 @@ extension AppModel {
     /// Applies snapshot fields without persisting. Used by init, load, and import.
     func applyLibraryState(titles newTitles: [MediaTitle], preferences: LibrarySnapshotHydration.Preferences) {
         titles = LibraryTitleIndex.deduplicated(newTitles)
+        soloVotes = preferences.soloVotes
         sharedSpace = preferences.sharedSpace
         diaryEntries = preferences.diaryEntries
         lists = preferences.lists

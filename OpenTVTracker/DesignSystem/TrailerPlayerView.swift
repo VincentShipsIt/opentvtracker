@@ -123,7 +123,7 @@ struct TrailerPlayerView: View {
                             playbackState = .loading
                             reloadID = UUID()
                         }
-                        .adaptiveGlassButton(prominent: true)
+                        .actionButton(prominent: true)
                     }
                     .accessibilityIdentifier("trailer.playback-fallback")
                 } else {
@@ -145,7 +145,7 @@ struct TrailerPlayerView: View {
                         .frame(maxWidth: .infinity)
                 }
                 .controlSize(.large)
-                .adaptiveGlassButton()
+                .actionButton()
                 .padding()
             }
             .navigationTitle("\(trailer.title) trailer")

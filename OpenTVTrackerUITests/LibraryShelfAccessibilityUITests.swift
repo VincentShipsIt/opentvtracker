@@ -56,8 +56,9 @@ final class LibraryShelfAccessibilityUITests: AccessibilityEvidenceUITestCase {
             mode: mode,
             seed: .coreJourneys
         )
+        selectRootTab(named: "Up Next")
         assertExists(app.buttons["home.up-next-title"])
-        selectRootTab(named: "Library")
+        app.buttons["upnext.library"].tap()
 
         let shelfScrollQuery = app.scrollViews.matching(
             NSPredicate(format: "label == %@", "Library shelves")

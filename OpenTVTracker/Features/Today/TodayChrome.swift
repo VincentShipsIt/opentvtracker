@@ -132,7 +132,7 @@ struct TodayAccessibilityShelfRow: View {
     }
 
     var body: some View {
-        GlassSurface(cornerRadius: AppTheme.compactRadius, tint: Color(hex: title.palette.primaryHex)) {
+        ContentPanel(cornerRadius: AppTheme.compactRadius) {
             HStack(alignment: .top, spacing: 14) {
                 PosterArtwork(title: title, cornerRadius: 10)
                     .frame(width: posterWidth)

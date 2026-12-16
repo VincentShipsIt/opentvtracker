@@ -82,7 +82,7 @@ struct CinemaView: View {
                             }
                             .frame(width: 58, height: 58)
                         }
-                        .adaptiveGlassButton(prominent: Calendar.current.isDate(day.date, inSameDayAs: selectedDate))
+                        .actionButton(prominent: Calendar.current.isDate(day.date, inSameDayAs: selectedDate))
                         .accessibilityLabel(day.date.formatted(date: .complete, time: .omitted))
                         .accessibilityAddTraits(
                             Calendar.current.isDate(day.date, inSameDayAs: selectedDate)
@@ -122,7 +122,7 @@ struct CinemaView: View {
 
             ForEach(service.venues) { venue in
                 Link(destination: venue.listingsURL) {
-                    GlassSurface(cornerRadius: AppTheme.compactRadius) {
+                    ContentPanel(cornerRadius: AppTheme.compactRadius) {
                         HStack(spacing: 14) {
                             Image(systemName: venue.symbol)
                                 .font(.title2)
@@ -182,7 +182,7 @@ private struct CinemaShowtimeList: View {
             SectionHeading(title: "Showtimes", subtitle: "Tap a time to book on the cinema's website")
                 .padding(.horizontal, AppTheme.horizontalPadding)
             ForEach(groupedTitles, id: \.key) { title, titleShowings in
-                GlassSurface(cornerRadius: AppTheme.compactRadius) {
+                ContentPanel(cornerRadius: AppTheme.compactRadius) {
                     VStack(alignment: .leading, spacing: 12) {
                         Text(title).font(.headline)
                         ForEach(titleShowings) { showing in
@@ -244,7 +244,7 @@ struct TitleCinemaAvailability: View {
                                 .padding(.horizontal, 14)
                                 .padding(.vertical, 10)
                             }
-                            .adaptiveGlassButton()
+                            .actionButton()
                         }
                     }
                 }
@@ -256,7 +256,7 @@ struct TitleCinemaAvailability: View {
                 Label("Check Malta cinemas", systemImage: "ticket.fill")
                     .frame(maxWidth: .infinity)
             }
-            .adaptiveGlassButton()
+            .actionButton()
         }
         .task { await load() }
     }

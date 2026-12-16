@@ -201,7 +201,7 @@ private struct ViewingDiaryMonthGrid: View {
     }
 
     var body: some View {
-        GlassSurface(cornerRadius: AppTheme.compactRadius) {
+        ContentPanel(cornerRadius: AppTheme.compactRadius) {
             LazyVGrid(columns: columns, spacing: 8) {
                 ForEach(weekdays) { weekday in
                     Text(weekday.symbol)
@@ -284,7 +284,7 @@ private struct ViewingDiarySelectedDay: View {
                 NavigationLink {
                     MediaDetailView(titleID: record.title.id)
                 } label: {
-                    GlassSurface(cornerRadius: AppTheme.compactRadius) {
+                    ContentPanel(cornerRadius: AppTheme.compactRadius) {
                         ViewingDiaryRecordRow(record: record)
                     }
                 }

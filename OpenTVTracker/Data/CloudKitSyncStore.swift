@@ -32,7 +32,15 @@ actor CloudKitSyncStore {
     }
 
     func record(for recordID: CKRecord.ID) -> CKRecord? {
-        guard let mutation = outbox[recordID.recordName], mutation.payload != nil else { return nil }
+        guard var mutation = outbox[recordID.recordName], mutation.recordID == recordID,
+              let payload = mutation.payload else { return nil }
+        if recordID.recordName == CloudSyncPayloadCodec.feedID,
+           let cached = cachedPayload(recordID: recordID),
+           let remote = try? CloudSyncPayloadCodec.decode(cached),
+           let local = try? CloudSyncPayloadCodec.decode(payload),
+           let union = try? CloudSyncPayloadCodec.encode(CloudSyncPayloadCodec.merge(server: remote, local: local)) {
+            mutation = mutation.replacing(payload: union, updatedAt: mutation.updatedAt)
+        }
         return CloudSyncRecordBuilder.record(
             for: mutation,
             systemFields: systemFields[recordID.recordName]
@@ -41,29 +49,38 @@ actor CloudKitSyncStore {
 
     func cache(_ record: CKRecord) {
         persistSystemFields(for: record)
+        cachePayload(record)
+    }
+
+    private func cachePayload(_ record: CKRecord) {
         if let payload = record["payload"] as? Data {
-            cache[record.recordID.recordName] = payload
+            cache[cacheKey(record.recordID)] = payload
             persistence.saveCache(cache)
         }
     }
 
     func removeCached(recordID: CKRecord.ID) {
-        cache.removeValue(forKey: recordID.recordName)
+        cache.removeValue(forKey: cacheKey(recordID))
         systemFields.removeValue(forKey: recordID.recordName)
         persistence.saveCache(cache)
         persistSystemFields()
     }
 
-    func cachedPayload(stableID: String) -> Data? {
-        cache[stableID]
+    private func cacheKey(_ id: CKRecord.ID) -> String {
+        [id.zoneID.ownerName, id.zoneID.zoneName, id.recordName]
+            .map { Data($0.utf8).base64EncodedString() }.joined(separator: ":")
+    }
+
+    func cachedPayload(recordID: CKRecord.ID) -> Data? {
+        cache[cacheKey(recordID)]
     }
 
     func acknowledge(saved: [CKRecord], deleted: [CKRecord.ID]) {
         for record in saved {
             guard persistSystemFields(for: record) else { continue }
+            if record.recordID.recordName == CloudSyncPayloadCodec.feedID { cachePayload(record) }
             if let pending = outbox[record.recordID.recordName],
-               let savedAt = record["updatedAt"] as? Date,
-               pending.updatedAt > savedAt {
+               pending.recordID != record.recordID || pending.updatedAt > (record["updatedAt"] as? Date ?? .distantFuture) {
                 continue
             }
             outbox.removeValue(forKey: record.recordID.recordName)

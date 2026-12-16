@@ -19,7 +19,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v6
-      - name: Select Xcode with an installed iOS runtime
+      - name: Select Xcode
         run: sudo xcode-select -s /Applications/Xcode_26.4.1.app
       - name: Show toolchain
         run: xcodebuild -version
@@ -36,12 +36,41 @@ jobs:
           -disableAutomaticPackageResolution
       - name: Validate privacy manifest
         run: plutil -lint OpenTVTracker/Resources/PrivacyInfo.xcprivacy
+      - name: Prepare iPhone simulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          device_type=com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro
+          select_runtime() {
+            xcrun simctl list runtimes -j | jq -r --arg device "$device_type" '
+              [.runtimes[]
+                | select(.isAvailable and .platform == "iOS")
+                | select(.version | startswith("26."))
+                | select(any(.supportedDeviceTypes[]?; .identifier == $device))]
+              | sort_by(.version | split(".") | map(tonumber))
+              | last | .identifier // empty'
+          }
+
+          runtime="$(select_runtime)"
+          if [[ -z "$runtime" ]]; then
+            xcodebuild -downloadPlatform iOS -buildVersion 26.4
+            runtime="$(select_runtime)"
+          fi
+          if [[ -z "$runtime" ]]; then
+            xcrun simctl list runtimes
+            echo "::error::No compatible iOS 26 runtime for iPhone 17 Pro."
+            exit 1
+          fi
+
+          udid="$(xcrun simctl create "OpenTV CI" "$device_type" "$runtime")"
+          xcrun simctl bootstatus "$udid" -b
+          echo "SIMULATOR_UDID=$udid" >> "$GITHUB_ENV"
       - name: Build and test
         run: >-
           xcodebuild test
           -project OpenTVTracker.xcodeproj
           -scheme OpenTVTracker
-          -destination 'platform=iOS Simulator,name=iPhone 17 Pro,OS=latest'
+          -destination "platform=iOS Simulator,id=$SIMULATOR_UDID"
           -derivedDataPath "$RUNNER_TEMP/DerivedData"
           -clonedSourcePackagesDirPath "$RUNNER_TEMP/SourcePackages"
           -onlyUsePackageVersionsFromResolvedFile

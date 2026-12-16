@@ -7,19 +7,22 @@ extension EnvironmentValues {
 struct PosterArtwork: View {
     let title: MediaTitle
     var cornerRadius: CGFloat = AppTheme.compactRadius
+    var artworkOnly = false
 
     var body: some View {
         NetworkArtwork(
             url: title.posterURL,
             title: title,
-            style: .poster
+            style: artworkOnly ? .artworkOnly : .poster
         )
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .clipped()
         .clipShape(.rect(cornerRadius: cornerRadius))
         .overlay {
-            RoundedRectangle(cornerRadius: cornerRadius)
-                .strokeBorder(.white.opacity(0.14))
+            if !artworkOnly && cornerRadius > 0 {
+                RoundedRectangle(cornerRadius: cornerRadius)
+                    .strokeBorder(.white.opacity(0.14))
+            }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Poster for \(title.title)")
@@ -54,7 +57,7 @@ struct BackdropArtwork: View {
                 NetworkArtwork(
                     url: backdropURL,
                     title: title,
-                    style: .backdrop,
+                    style: .artworkOnly,
                     showsPlaceholder: !showsPosterFloor
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -62,15 +65,6 @@ struct BackdropArtwork: View {
         }
         .clipped()
         .clipShape(.rect(cornerRadius: cornerRadius))
-        .overlay {
-            // Only when this view rounds its own corners. Callers pass `cornerRadius: 0`
-            // when the artwork is a fill inside something else's clip, and a square stroke
-            // there draws a hard box straight across the container's rounded edge.
-            if cornerRadius > 0 {
-                RoundedRectangle(cornerRadius: cornerRadius)
-                    .strokeBorder(.white.opacity(0.12))
-            }
-        }
         .onChange(of: title.backdropURL, initial: true) { _, resolved in
             if resolved == nil { hasStoodInForBackdrop = true }
         }
@@ -82,7 +76,7 @@ struct BackdropArtwork: View {
     /// a view that sizes itself from `scaledToFill` reports the scaled height and blows the
     /// hero out of shape.
     private var posterFloor: some View {
-        NetworkArtwork(url: title.posterURL, title: title, style: .backdrop)
+        NetworkArtwork(url: title.posterURL, title: title, style: .artworkOnly)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
@@ -172,31 +166,23 @@ private struct NetworkArtwork: View {
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
-            // Decoration, so it hangs off the gradient rather than standing in the stack.
-            // A fixed 150pt shape as a sibling made the whole placeholder report 150pt no
-            // matter how small the slot was — the size the artwork used to animate away
-            // from the moment the real image arrived.
-            .overlay {
-                Circle()
-                    .fill(.white.opacity(0.10))
-                    .frame(width: style == .poster ? 150 : 260, height: style == .poster ? 150 : 260)
-                    .offset(x: 50, y: -90)
-            }
 
-            VStack(alignment: .leading, spacing: 8) {
-                Image(systemName: title.kind.symbol)
-                    .font(.title3.weight(.semibold))
-                Text(title.title)
-                    .font(style == .poster ? .headline.weight(.bold) : .title2.weight(.bold))
-                    .lineLimit(3)
+            if style == .poster {
+                VStack(alignment: .leading, spacing: 8) {
+                    Image(systemName: title.kind.symbol)
+                        .font(.title3.weight(.semibold))
+                    Text(title.title)
+                        .font(.headline.bold())
+                        .lineLimit(3)
+                }
+                .foregroundStyle(.white)
+                .padding(14)
             }
-            .foregroundStyle(.white)
-            .padding(14)
         }
     }
 }
 
 private enum ArtworkStyle: Equatable {
     case poster
-    case backdrop
+    case artworkOnly
 }

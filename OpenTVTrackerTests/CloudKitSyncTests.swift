@@ -353,3 +353,45 @@ private extension CloudKitSyncTests {
         )
     }
 }
+
+extension CloudKitSyncTests {
+    func testFeedSurvivesConflictAndLegacyStateReplacementWithinItsZone() async throws {
+        let persistence = Self.persistence()
+        defer { persistence.purge() }
+        let store = CloudKitSyncStore(scope: .sharedDatabase, persistence: persistence)
+        let zone = CKRecordZone.ID(zoneName: "circle", ownerName: "first")
+        let feedID = CKRecord.ID(recordName: CloudSyncPayloadCodec.feedID, zoneID: zone)
+        func feed(_ id: String) throws -> Data {
+            var space = Self.space(titleIDs: ["private"])
+            space.circleDrops = [CircleDrop(
+                id: id, titleID: "show", senderID: id, senderName: id,
+                senderInitials: "A", note: "Tonight", createdAt: .now
+            )]
+            let feed = try XCTUnwrap(CloudSyncPayloadCodec.feed(from: space))
+            XCTAssertTrue(feed.titleIDs.isEmpty)
+            return try CloudSyncPayloadCodec.encode(feed)
+        }
+        let server = CKRecord(recordType: "PartnerSpaceState", recordID: feedID)
+        server["payload"] = try feed("server") as CKRecordValue
+        let local = CloudSyncMutation(
+            id: feedID.recordName, recordType: server.recordType, recordName: feedID.recordName,
+            zoneName: zone.zoneName, ownerName: zone.ownerName, parentRecordName: "space-root",
+            payload: try feed("local"), updatedAt: .now
+        )
+        await store.enqueue(local)
+        let retried = await store.prepareConflictRetry(server, recordID: feedID)
+        XCTAssertTrue(retried)
+        await store.acknowledge(saved: [server], deleted: [])
+        let legacy = CKRecord(recordType: server.recordType, recordID: CKRecord.ID(recordName: "space-state", zoneID: zone))
+        legacy["payload"] = try CloudSyncPayloadCodec.encode(Self.space(titleIDs: [])) as CKRecordValue
+        await store.cache(legacy)
+        let cached = await store.cachedPayload(recordID: feedID)
+        let merged = try CloudSyncPayloadCodec.decode(XCTUnwrap(cached))
+        XCTAssertEqual(Set(merged.circleDrops?.map(\.id) ?? []), ["server", "local"])
+        let otherZone = CKRecordZone.ID(zoneName: zone.zoneName, ownerName: "second")
+        let other = CKRecord.ID(recordName: feedID.recordName, zoneID: otherZone)
+        let unrelated = await store.cachedPayload(recordID: other)
+        XCTAssertNil(unrelated)
+        XCTAssertNil(CloudSyncConflictResolver.merging(mutation: local, into: CKRecord(recordType: server.recordType, recordID: other)))
+    }
+}

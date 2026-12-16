@@ -186,8 +186,72 @@ final class SharedSuggestionVotesTests: XCTestCase {
         }
     }
 
-    func testChatIsTheDefaultFrontDoor() {
-        XCTAssertEqual(AppTab.launchDefault, .chat)
+    func testPicksIsTheDefaultFrontDoor() {
+        XCTAssertEqual(AppTab.launchDefault, .picks)
+    }
+
+    func testMultiMemberCirclePreservesDistinctVotesPerMember() {
+        let votes = [
+            vote(.like, member: viewer, offset: 0),
+            vote(.like, member: partner, offset: 5),
+            vote(.maybe, member: "alex", offset: 10),
+            vote(.like, member: "maya", offset: 15)
+        ]
+        let circleBoard = board(votes)
+
+        XCTAssertEqual(circleBoard.votesByMember(for: "severance").count, 4)
+        XCTAssertEqual(circleBoard.otherLikedMemberIDs(for: "severance"), ["maya", partner])
+        XCTAssertEqual(circleBoard.likeCount(for: "severance"), 3)
+        XCTAssertTrue(circleBoard.isMatched(for: "severance"))
+    }
+
+    func testClearSuggestionVoteRemovesOnlyCurrentMembersVote() throws {
+        let model = AppModel(store: MemoryLibraryStore(), seed: .sample)
+        let title = try XCTUnwrap(model.titles.first)
+        model.castSuggestionVote(.like, for: title, at: now)
+
+        model.clearSuggestionVote(for: title.id)
+
+        XCTAssertNil(model.suggestionVoteBoard.myChoice(for: title.id))
+    }
+
+    func testDropToCircleRecordsDropLikesTitleAndReconciles() throws {
+        let model = AppModel(store: MemoryLibraryStore(), seed: .sample)
+        let title = try XCTUnwrap(model.titles.first)
+
+        model.dropToCircle(title, note: "Watch tonight?", at: now)
+
+        XCTAssertEqual(model.circleDrops.count, 1)
+        XCTAssertEqual(model.circleDrops.first?.titleID, title.id)
+        XCTAssertEqual(model.circleDrops.first?.note, "Watch tonight?")
+        XCTAssertEqual(model.suggestionVoteBoard.myChoice(for: title.id), .like)
+
+        let remoteDrop = CircleDrop(
+            id: "remote-1",
+            titleID: title.id,
+            senderID: partner,
+            senderName: "Chloé",
+            senderInitials: "CH",
+            note: "Yes!",
+            createdAt: now.addingTimeInterval(30)
+        )
+        let merged = CircleDropReconciler.merge(remote: [remoteDrop], local: model.circleDrops)
+        XCTAssertEqual(merged.map(\.id).first, "remote-1")
+        XCTAssertEqual(merged.count, 2)
+    }
+
+    func testRankedPicksAppliesRuntimeAndMoodFilters() {
+        var seed = LibrarySnapshot.sample
+        seed.selectedProviderIDs = [StreamingProvider.disneyPlus.id, StreamingProvider.max.id]
+        let model = AppModel(store: MemoryLibraryStore(), seed: seed)
+        var filter = PicksFilterState()
+        filter.runtime = .short
+        filter.mood = .intense
+
+        let shortPicks = model.rankedPicks(for: .couple, filter: filter, excludeVoted: false)
+
+        XCTAssertFalse(shortPicks.isEmpty)
+        XCTAssertTrue(shortPicks.allSatisfy { $0.runtimeMinutes <= 40 && $0.mood == .intense })
     }
 
     func testDailyCardsAreDistinctTitles() {
@@ -292,5 +356,38 @@ final class SuggestionCardStatusTests: XCTestCase {
             SuggestionCardStatus.text(verdict: .passed, partnerChoice: .pass, partnerName: "Sam")?.isPositive,
             false
         )
+    }
+}
+
+extension SharedSuggestionVotesTests {
+    func testThirdMemberPassDoesNotHideAnotherMembersMatchOrInvitation() {
+        let votes = [
+            vote(.like, member: viewer, title: "match"),
+            vote(.like, member: "alex", title: "match"),
+            vote(.pass, member: partner, title: "match", offset: 10),
+            vote(.maybe, member: "alex", title: "waiting"),
+            vote(.pass, member: partner, title: "waiting", offset: 10)
+        ]
+        XCTAssertEqual(board(votes).matchedTitleIDs, ["match"])
+        XCTAssertEqual(board(votes).awaitingMyAnswerTitleIDs, ["waiting"])
+        let changed = votes + [vote(.pass, member: "alex", title: "waiting", offset: 20)]
+        XCTAssertTrue(board(changed).awaitingMyAnswerTitleIDs.isEmpty)
+    }
+
+    func testMatchNamesAnActualLikerAndUpNextStaysPersonal() throws {
+        let model = AppModel(store: MemoryLibraryStore(), seed: .sample)
+        let title = try XCTUnwrap(model.titles.first)
+        model.sharedSpace.members = [model.currentMember,
+            SpaceMember(id: partner, name: "Sam", initials: "S", isCurrentUser: false),
+            SpaceMember(id: "alex", name: "Alex", initials: "A", isCurrentUser: false)]
+        model.sharedSpace.suggestionVotes = [
+            vote(.like, member: model.currentMemberID, title: title.id),
+            vote(.like, member: "alex", title: title.id),
+            vote(.pass, member: partner, title: title.id, offset: 10)
+        ]
+        XCTAssertEqual(model.matchingMember(for: title.id)?.id, "alex")
+        let before = model.sharedSpace
+        model.addMatchedTitleToUpNext(title)
+        XCTAssertEqual(model.sharedSpace, before)
     }
 }

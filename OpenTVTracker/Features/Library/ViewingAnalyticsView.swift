@@ -30,7 +30,7 @@ struct ViewingAnalyticsView: View {
                                 .font(.headline)
                                 .frame(maxWidth: .infinity)
                         }
-                        .adaptiveGlassButton(prominent: true)
+                        .actionButton(prominent: true)
                         .accessibilityHint("Opens the share sheet with a generated image and post text")
                         trackingNote
                     }
@@ -102,7 +102,7 @@ private struct AnalyticsHero: View {
     let summary: ViewingAnalyticsSummary
 
     var body: some View {
-        GlassSurface(tint: summary.scope == .together ? .pink : .indigo) {
+        ContentPanel {
             VStack(alignment: .leading, spacing: 12) {
                 Label(
                     summary.scope == .personal ? "Your screen time" : "Your time together",
@@ -156,7 +156,7 @@ private struct AnalyticsStatTile: View {
     let symbol: String
 
     var body: some View {
-        GlassSurface(cornerRadius: AppTheme.compactRadius) {
+        ContentPanel(cornerRadius: AppTheme.compactRadius) {
             HStack(spacing: 12) {
                 Image(systemName: symbol)
                     .font(.title3)
@@ -183,7 +183,7 @@ private struct ViewingMixSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             SectionHeading(title: "Viewing mix", subtitle: "How your tracked time splits")
-            GlassSurface {
+            ContentPanel {
                 HStack(spacing: 22) {
                     Chart(summary.kindBreakdown) { metric in
                         SectorMark(
@@ -234,7 +234,7 @@ private struct GenreHoursSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             SectionHeading(title: "Top genres", subtitle: "The stories getting most of your time")
-            GlassSurface {
+            ContentPanel {
                 Chart(Array(summary.genreBreakdown.prefix(5))) { metric in
                     BarMark(
                         x: .value("Minutes", metric.minutes),
@@ -274,7 +274,7 @@ private struct ServiceHoursSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             SectionHeading(title: "Where you watched", subtitle: "Based on each title's available services")
-            GlassSurface {
+            ContentPanel {
                 VStack(spacing: 16) {
                     ForEach(summary.serviceBreakdown.prefix(5)) { metric in
                         MetricProgressRow(metric: metric, maximum: maximum)
@@ -294,7 +294,7 @@ private struct MemberHoursSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             SectionHeading(title: "Shared by", subtitle: "Time each person joined the session")
-            GlassSurface {
+            ContentPanel {
                 VStack(spacing: 16) {
                     ForEach(summary.memberBreakdown) { metric in
                         MetricProgressRow(metric: metric, maximum: max(summary.totalMinutes, 1))

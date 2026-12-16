@@ -6,7 +6,7 @@ struct MediaProgressRow: View {
     var subtitle: String?
 
     var body: some View {
-        GlassSurface(cornerRadius: AppTheme.compactRadius, tint: Color(hex: title.palette.primaryHex)) {
+        ContentPanel(cornerRadius: AppTheme.compactRadius) {
             HStack(spacing: 14) {
                 PosterArtwork(title: title, cornerRadius: 10)
                     .frame(width: 68, height: 96)
@@ -85,7 +85,7 @@ struct TrackingSummaryCard: View {
     let totalEpisodeCount: Int
 
     var body: some View {
-        GlassSurface(tint: Color(hex: title.palette.primaryHex)) {
+        ContentPanel {
             HStack(spacing: 15) {
                 PosterArtwork(title: title, cornerRadius: 12)
                     .frame(width: 76, height: 112)
@@ -146,7 +146,7 @@ struct TrackingStatusSection: View {
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 12)
                     }
-                    .adaptiveGlassButton(prominent: selectedState == state)
+                    .actionButton(prominent: selectedState == state)
                     .accessibilityValue(selectedState == state ? "Selected" : "Not selected")
                     .accessibilityAddTraits(selectedState == state ? .isSelected : [])
                 }
@@ -163,7 +163,7 @@ struct TrackingRatingSection: View {
         VStack(alignment: .leading, spacing: 12) {
             SectionHeading(title: "Your rating")
 
-            GlassSurface(cornerRadius: AppTheme.compactRadius) {
+            ContentPanel(cornerRadius: AppTheme.compactRadius) {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(spacing: 10) {
                         ForEach(1...5, id: \.self) { star in

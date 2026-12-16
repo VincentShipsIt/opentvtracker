@@ -8,7 +8,7 @@ enum FirstRunStep: Int, CaseIterable {
     var title: String {
         switch self {
         case .services: "Choose your services"
-        case .titles: "Seed your Today screen"
+        case .titles: "Choose a few shows"
         case .partner: "Watch together, privately"
         }
     }
@@ -16,7 +16,7 @@ enum FirstRunStep: Int, CaseIterable {
     var subtitle: String {
         switch self {
         case .services: "Recommendations use subscriptions you already have."
-        case .titles: "Add two or three shows or movies to make Today useful immediately."
+        case .titles: "Add two or three favorites to get started."
         case .partner: "Invite one partner now, or keep everything personal and add them later."
         }
     }
@@ -43,10 +43,6 @@ struct FirstRunView: View {
                             .padding(.horizontal, AppTheme.horizontalPadding)
                             .padding(.vertical, 20)
                     }
-                    // The footer floats over the scroll region rather than sitting
-                    // beside it: an inset extends the scrollable area underneath, which
-                    // is what gives its glass something to refract and earns the scroll
-                    // edge effect. As a `VStack` sibling it had neither.
                     .safeAreaInset(edge: .bottom, spacing: 0) {
                         FirstRunFooter(
                             step: step,
@@ -57,17 +53,13 @@ struct FirstRunView: View {
                     }
                 }
             }
-            // The partner step and the invitation sheet it presents belong to the shared
-            // space, so the backdrop has to follow the step rather than stay personal.
-            // `AmbientBackdrop` animates on this value, so advancing to the last step
-            // cross-fades the ambient wash into the shared hue the controls already use.
-            .environment(\.appSpaceMode, step == .partner ? .shared : .personal)
             .navigationTitle("Welcome to OpenTV")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Skip setup") { finish() }
                 }
+                .sharedBackgroundVisibility(.hidden)
             }
             .task(id: searchText) {
                 guard step == .titles else { return }
@@ -80,6 +72,7 @@ struct FirstRunView: View {
                 )
             }
         }
+        .tint(.white)
         .interactiveDismissDisabled()
     }
 
@@ -97,18 +90,7 @@ struct FirstRunView: View {
 
     private var servicesStep: some View {
         VStack(spacing: 16) {
-            GlassSurface(cornerRadius: AppTheme.compactRadius, tint: .indigo) {
-                VStack(alignment: .leading, spacing: 14) {
-                    Label("Local first", systemImage: "iphone")
-                        .font(.headline)
-                    Text("Your library and deterministic recommendations stay on this iPhone. No OpenTV account is required.")
-                        .foregroundStyle(.secondary)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(18)
-            }
-
-            GlassSurface(cornerRadius: AppTheme.compactRadius) {
+            ContentPanel(cornerRadius: AppTheme.compactRadius) {
                 LazyVStack(spacing: 0) {
                     ForEach(StreamingProvider.supportedSubscriptions) { provider in
                         FirstRunProviderRow(
@@ -125,6 +107,9 @@ struct FirstRunView: View {
                 }
                 .padding(.vertical, 4)
             }
+            Text("Your library stays on this iPhone. No OpenTV account required.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
         }
     }
 
@@ -173,34 +158,16 @@ struct FirstRunView: View {
 
     private var partnerStep: some View {
         VStack(spacing: 18) {
-            GlassSurface(cornerRadius: AppTheme.compactRadius, tint: .pink) {
-                VStack(alignment: .leading, spacing: 16) {
-                    Image(systemName: "person.2.badge.gearshape.fill")
-                        .font(.system(size: 46))
-                        .foregroundStyle(.tint)
-                        .accessibilityHidden(true)
-
-                    Text("One invitation-only space")
-                        .font(.title2.weight(.bold))
-                    Text("Your personal library stays separate. A partner joins through a private iCloud invitation without creating an OpenTV password.")
-                        .foregroundStyle(.secondary)
-
-                    VStack(alignment: .leading, spacing: 10) {
-                        Label("Invitation-only", systemImage: "lock.shield")
-                        Label("Private iCloud synchronization", systemImage: "icloud")
-                        Label("Optional — add a partner anytime", systemImage: "clock")
-                    }
-                    .font(.subheadline.weight(.medium))
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(20)
-            }
+            OpenTVMark()
+            Text("Share picks and see which shows you both like. Your personal library stays private.")
+                .multilineTextAlignment(.center)
+                .foregroundStyle(.secondary)
 
             Button("Invite a partner", systemImage: "person.badge.plus") {
                 showsPartnerInvitation = true
             }
             .frame(maxWidth: .infinity)
-            .adaptiveGlassButton(prominent: true)
+            .actionButton(prominent: true)
             .accessibilityIdentifier("first-run.invite-partner")
 
             spaceSwitchHint
@@ -209,34 +176,17 @@ struct FirstRunView: View {
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }
-        // Onboarding runs outside `SpaceModeContainer`, so this step has to install the
-        // shared-space tint itself — otherwise the prominent invite button renders in the
-        // asset-catalog accent and reads blue inside an otherwise pink partner card.
-        .tint(AppSpaceMode.shared.accent)
     }
 
-    /// The only place the space switch is ever spelled out during first run.
-    ///
-    /// Shake is unnamed on the main screens, and the toolbar button is icon-only, so
-    /// onboarding has to say both once, plainly, next to the explanation of what the
-    /// shared space even is. Settings repeats the same two paths after first run.
     private var spaceSwitchHint: some View {
-        GlassSurface(cornerRadius: AppTheme.compactRadius) {
+        ContentPanel(cornerRadius: AppTheme.compactRadius) {
             VStack(alignment: .leading, spacing: 12) {
-                Label("Moving between the two spaces", systemImage: "arrow.left.arrow.right")
+                Label("Switch who you’re watching with", systemImage: "arrow.left.arrow.right")
                     .font(.headline)
 
-                VStack(alignment: .leading, spacing: 8) {
-                    Label("Shake this iPhone", systemImage: "iphone.radiowaves.left.and.right")
-                    // The toolbar button renders icon-only, so naming its label here would
-                    // point at text the user never sees. Describe the glyph instead.
-                    Label(
-                        "Or tap the people icon at the top left",
-                        systemImage: AppSpaceMode.shared.symbol
-                    )
-                }
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+                Text("Tap Us, Circle, or Solo at the top left of any tab to tailor picks for your partner, your close circle, or yourself.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(16)
