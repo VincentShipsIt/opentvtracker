@@ -361,10 +361,11 @@ extension CloudSharingModelTests {
         let remoteOnly = PartnerInvitationLink(url: remoteOnlyURL, createdAt: Date(timeIntervalSince1970: 80))
 
         let merged = PartnerInvitationLinkStore.merging(
-            stored: [stored],
+            stored: [stored, stored],
             remote: [remoteDuplicate, remoteOnly]
         )
 
+        XCTAssertTrue(PartnerInvitationLinkStore.merging(stored: [stored], remote: []).isEmpty)
         XCTAssertEqual(merged.map(\.url), [remoteOnlyURL, storedURL])
         XCTAssertEqual(merged.first(where: { $0.url == storedURL })?.createdAt, stored.createdAt)
     }

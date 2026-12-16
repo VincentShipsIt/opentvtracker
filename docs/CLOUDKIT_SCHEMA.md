@@ -49,8 +49,10 @@ CloudKit command-line tools import schemas only into Development. Production pro
 
 After promotion, test with two physical devices signed into different iCloud accounts:
 
-1. Create a partner-share invitation on the owner device and confirm no production-schema error is shown.
-2. Accept it on the partner device.
-3. Change shared progress on each device and confirm the other receives it.
+Record the build number, iOS versions and results for each direction without account names, invitation URLs or pairing codes. Leave acceptance open until both phones pass.
+
+1. With the receiving app terminated, open a fresh private invitation from the owner. Accept it and check both phones show the connected Circle after relaunch.
+2. After leaving and resetting the test space, repeat with the receiving app open using **Pair nearby** and **Join partner nearby**. Check denied local network access and a wrong code allow retry. Confirm the iCloud invitation, then check both phones again. Successful local transfer alone does not establish membership.
+3. Add a different show from each phone. Verify names, posters, seasons and episodes on the other phone while personal notes and ratings remain private. Change shared progress in both directions. Add a show offline while the other account adds another, reconnect and verify both survive relaunch.
 4. Mark a title or episode watched together and confirm the partner receives one notification.
 5. Exercise offline retry, denied-then-enabled notification permission, decline, leave, revoke, and Apple ID switching.

@@ -4,8 +4,6 @@ import Foundation
 extension AppModel {
     func startCloudSyncIfNeeded() async {
         guard sharedSpace.isCloudSharingEnabled else { return }
-        await CloudKitSyncCoordinator.shared.start()
-        await applyCachedSharedState()
         await syncSharedState()
     }
 
@@ -69,6 +67,11 @@ extension AppModel {
             recordID: CKRecord.ID(recordName: CloudSyncPayloadCodec.feedID, zoneID: context.zoneID), scope: context.scope
         )
         guard sharedSpace.isCloudSharingEnabled, context == cloudSyncContext else { return }
+        await applySharedPayload(state: state, feed: feed)
+    }
+
+    func applySharedPayload(state: Data?, feed: Data?) async {
+        let context = cloudSyncContext
         guard var remoteSpace = cachedSnapshot(state: state, feed: feed) else { return }
         let currentMemberID = sharedSpace.resolvedCurrentMemberID
         let newConversationEvents = newConversationEvents(in: remoteSpace)

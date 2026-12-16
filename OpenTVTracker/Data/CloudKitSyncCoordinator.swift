@@ -70,7 +70,7 @@ actor CloudKitSyncCoordinator {
     }
 }
 
-private final class CloudKitSyncWorker: CKSyncEngineDelegate, @unchecked Sendable {
+private actor CloudKitSyncWorker: CKSyncEngineDelegate {
     private let scope: CloudDatabaseScope
     private let store: CloudKitSyncStore
     private let database: CKDatabase
@@ -148,7 +148,9 @@ private final class CloudKitSyncWorker: CKSyncEngineDelegate, @unchecked Sendabl
             for modification in changes.modifications {
                 await store.cache(modification.record)
                 if ["space-state", CloudSyncPayloadCodec.feedID].contains(modification.record.recordID.recordName) {
-                    NotificationCenter.default.post(name: .openTVCloudSharedStateChanged, object: nil)
+                    await MainActor.run {
+                        NotificationCenter.default.post(name: .openTVCloudSharedStateChanged, object: nil)
+                    }
                 }
             }
             for deletion in changes.deletions {

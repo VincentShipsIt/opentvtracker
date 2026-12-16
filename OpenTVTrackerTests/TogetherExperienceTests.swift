@@ -1,3 +1,4 @@
+import CloudKit
 import XCTest
 @testable import OpenTVTracker
 
@@ -251,5 +252,95 @@ extension TogetherExperienceTests {
         XCTAssertFalse(PicksRuntimeFilter.standard.matches(40))
         XCTAssertTrue(PicksRuntimeFilter.standard.matches(65))
         XCTAssertFalse(PicksRuntimeFilter.feature.matches(65))
+    }
+}
+
+extension TogetherExperienceTests {
+    func testColdAcceptanceWaitsForLibraryAndWarmCallbacksDoNotReplay() {
+        let inbox = PartnerShareInbox()
+        let location = PartnerShareLocation(zoneName: "partner-test", ownerName: "owner")
+        var received: [PartnerShareInbox.Outcome] = []
+        inbox.deliver(.success(location))
+        inbox.attach { received.append($0) }
+        XCTAssertEqual(received, [.success(location)])
+        inbox.attach { received.append($0) }
+        inbox.deliver(.failure(.acceptanceUnavailable))
+        inbox.deliver(.success(location))
+        XCTAssertEqual(received, [.success(location), .failure(.acceptanceUnavailable), .success(location)])
+    }
+
+    func testRevokeAndLeaveRequireSuccessfulZoneResult() throws {
+        let zone = CKRecordZone.ID(zoneName: "partner-test")
+        XCTAssertThrowsError(try CloudKitBatchResultValidator.deletedZone(zone, in: [:]))
+        XCTAssertThrowsError(try CloudKitBatchResultValidator.deletedZone(zone, in: [
+            zone: .failure(CKError(.networkUnavailable))
+        ]))
+        try CloudKitBatchResultValidator.deletedZone(zone, in: [zone: .success(())])
+    }
+
+    func testTwoLibrariesExchangeShowsAndRestorePartnerIdentity() async throws {
+        let store = MemoryLibraryStore()
+        let owner = AppModel(store: MemoryLibraryStore(), partnerActivityNotifier: NoopPartnerActivityNotifier())
+        let partner = AppModel(store: store, partnerActivityNotifier: NoopPartnerActivityNotifier())
+        owner.markPartnerShareCreated()
+        let location = PartnerShareLocation(zoneName: try XCTUnwrap(owner.sharedSpace.cloudZoneName), ownerName: "owner")
+        let member = SpaceMember(id: "guest", name: "Guest", initials: "G", isCurrentUser: true)
+        partner.sharedSpace = partner.sharedSpace.joining(location, as: member)
+        func transfer(_ source: AppModel, to destination: AppModel) async throws {
+            source.prepareSharedTitleMetadataForSync()
+            let data = try CloudSyncPayloadCodec.encode(source.sharedSpace)
+            await destination.applySharedPayload(state: data, feed: nil)
+        }
+        try await transfer(owner, to: partner)
+        try await transfer(partner, to: owner)
+        XCTAssertEqual(owner.togetherConnectionPhase, .connected)
+        XCTAssertEqual(owner.currentMemberID, SharedSpace.localMemberID)
+        owner.markPartnerShareCreated()
+        XCTAssertEqual(owner.togetherConnectionPhase, .connected)
+        for (sender, receiver, id) in [(owner, partner, "severance"), (partner, owner, "past-lives")] {
+            var title = try XCTUnwrap(LibrarySnapshot.sample.titles.first { $0.id == id })
+            title.notes = "Keep private"
+            sender.titles.append(title)
+            // Exercise the real edit without scheduling any network operation.
+            sender.sharedSpace.isCloudSharingEnabled = false
+            sender.toggleTogether(id)
+            sender.sharedSpace.isCloudSharingEnabled = true
+            try await transfer(sender, to: receiver)
+            let received = try XCTUnwrap(receiver.sharedTitles.first { $0.id == id })
+            XCTAssertEqual(received.title, title.title)
+            XCTAssertNil(received.notes)
+        }
+        try await transfer(owner, to: partner)
+        try await exchangeEpisodeProgress(owner: owner, partner: partner)
+        await partner.flushPendingPersistence()
+        let restored = try await store.load()
+        let snapshot = try XCTUnwrap(restored)
+        XCTAssertEqual(snapshot.sharedSpace.watchEvents?.count, 4)
+        XCTAssertEqual(snapshot.sharedSpace.cloudOwnerName, location.ownerName)
+        XCTAssertEqual(snapshot.sharedSpace.currentMemberID, member.id)
+        XCTAssertEqual(snapshot.sharedSpace.isCurrentUserShareOwner, false)
+        XCTAssertEqual(Set(snapshot.sharedSpace.titleIDs), ["severance", "past-lives"])
+        XCTAssertEqual(snapshot.titles.first { $0.id == "past-lives" }?.notes, "Keep private")
+    }
+
+    private func exchangeEpisodeProgress(owner: AppModel, partner: AppModel) async throws {
+        let season = SeasonSummary(id: "s1", number: 1, title: "Season 1", episodes: [
+            EpisodeSummary(id: "e1", number: 1, title: "First", airDate: nil, runtimeMinutes: 45),
+            EpisodeSummary(id: "e2", number: 2, title: "Second", airDate: nil, runtimeMinutes: 45)
+        ])
+        for (sender, receiver, episode) in [(partner, owner, season.episodes[0]), (owner, partner, season.episodes[1])] {
+            let index = try XCTUnwrap(sender.titles.firstIndex { $0.id == "severance" })
+            sender.titles[index].seasons = [season]
+            sender.sharedSpace.isCloudSharingEnabled = false
+            sender.markEpisodeWatchedTogether(titleID: "severance", season: season, episode: episode)
+            sender.sharedSpace.isCloudSharingEnabled = true
+            sender.prepareSharedTitleMetadataForSync()
+            let data = try CloudSyncPayloadCodec.encode(sender.sharedSpace)
+            await receiver.applySharedPayload(state: data, feed: nil)
+            XCTAssertTrue(receiver.togetherActivity.contains { $0.episode == episode.number })
+            let title = try XCTUnwrap(receiver.sharedTitles.first { $0.id == "severance" })
+            let progress = receiver.togetherMemberProgressSummary(for: title, memberID: sender.currentMemberID)
+            XCTAssertEqual(progress.fraction, Double(episode.number) / 2)
+        }
     }
 }

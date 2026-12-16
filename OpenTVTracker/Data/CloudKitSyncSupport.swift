@@ -47,6 +47,14 @@ enum CloudKitBatchResultError: Error {
 }
 
 enum CloudKitBatchResultValidator {
+    static func deletedZone(
+        _ zoneID: CKRecordZone.ID,
+        in results: [CKRecordZone.ID: Result<Void, Error>]
+    ) throws {
+        guard let result = results[zoneID] else { throw CloudKitBatchResultError.missingResult }
+        try result.get()
+    }
+
     static func savedZone(
         _ zoneID: CKRecordZone.ID,
         in results: [CKRecordZone.ID: Result<CKRecordZone, Error>]

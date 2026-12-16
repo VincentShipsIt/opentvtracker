@@ -199,3 +199,25 @@ private extension CloudKitSyncRecoveryTests {
         )
     }
 }
+
+extension CloudKitSyncRecoveryTests {
+    func testOfflineSaveIncludesPartnerChangesFetchedAfterEnqueue() async throws {
+        let persistence = Self.persistence()
+        defer { persistence.purge() }
+        let store = CloudKitSyncStore(scope: .privateDatabase, persistence: persistence)
+        let original = try Self.mutation()
+        var space = try CloudSyncPayloadCodec.decode(XCTUnwrap(original.payload))
+        space.titleIDs = ["local"]
+        let mutation = original.replacing(payload: try CloudSyncPayloadCodec.encode(space), updatedAt: .now)
+        space.titleIDs = ["remote"]
+        await store.enqueue(mutation)
+        let remote = CKRecord(recordType: mutation.recordType, recordID: mutation.recordID)
+        remote["payload"] = try CloudSyncPayloadCodec.encode(space) as CKRecordValue
+        await store.cache(remote)
+        let reloaded = CloudKitSyncStore(scope: .privateDatabase, persistence: persistence)
+        let queued = await reloaded.record(for: mutation.recordID)
+        let payload = try XCTUnwrap(queued?["payload"] as? Data)
+        XCTAssertEqual(Set(try CloudSyncPayloadCodec.decode(payload).titleIDs), ["local", "remote"])
+        XCTAssertEqual(queued?.parent?.recordID.recordName, "space-root")
+    }
+}
