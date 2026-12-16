@@ -13,6 +13,11 @@ on:
         required: true
         default: false
         type: boolean
+      production_sharing_verified:
+        description: I verified PartnerSpace, PartnerSpaceState and cloudkit.share in Production for iCloud.dev.opentvtracker.app
+        required: true
+        default: false
+        type: boolean
       marketing_version:
         description: Optional App Store version override (defaults to Xcode Release settings)
         required: false
@@ -84,6 +89,12 @@ jobs:
           fi
           echo "Release source $SOURCE_REF resolved once to immutable main SHA $source_sha."
           echo "source_sha=$source_sha" >> "$GITHUB_OUTPUT"
+
+      - name: Require Production sharing confirmation before signing
+        if: inputs.gate_only == false && inputs.production_sharing_verified != true
+        run: |
+          echo "::error::Verify all three Production record types in CloudKit Console before uploading. See docs/CLOUDKIT_SCHEMA.md."
+          exit 1
 
       - name: Require exact-SHA push checks
         env:
@@ -498,6 +509,14 @@ jobs:
             -exportPath "$EXPORT_PATH" \
             -exportOptionsPlist "$EXPORT_OPTIONS_PATH"
 
+      - name: Check out trusted sharing verifier
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: sharing-gate
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+
       - name: Validate and upload to TestFlight
         shell: bash
         run: |
@@ -508,6 +527,7 @@ jobs:
             echo "Expected exactly one exported IPA; found ${#ipa_files[@]}." >&2
             exit 1
           fi
+          python3 sharing-gate/.github/scripts/verify-sharing.py "${ipa_files[0]}"
           cd "$(dirname "$(dirname "$ASC_KEY_PATH")")"
           xcrun altool --validate-app \
             --type ios \

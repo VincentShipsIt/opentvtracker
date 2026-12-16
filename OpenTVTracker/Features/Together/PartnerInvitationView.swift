@@ -267,6 +267,9 @@ private extension PartnerInvitationView {
         defer { requestGate.finish() }
         do {
             let url = try await sharingService.inviteURL(for: space.id)
+            guard model.sharedSpace.id == space.id, model.sharedSpace.isCurrentUserShareOwner != false else {
+                return nil
+            }
             model.markPartnerShareCreated()
             await model.flushSharedState()
             errorMessage = nil
@@ -280,7 +283,6 @@ private extension PartnerInvitationView {
     }
 
     private func prepareNearbyHosting() async {
-        // CloudKit one-time invitation URLs are spent after the first open.
         // Nearby join has to receive a freshly minted URL every pairing attempt.
         guard let url = await requestInvitation() else { return }
         nearbyPairingRoute = .host(url)

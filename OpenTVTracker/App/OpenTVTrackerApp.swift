@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 import UserNotifications
 
-struct PartnerShareLocation: Sendable {
+struct PartnerShareLocation: Equatable, Sendable {
     let zoneName: String
     let ownerName: String
 }
@@ -31,36 +31,73 @@ final class OpenTVAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificati
 
     func application(
         _ application: UIApplication,
-        userDidAcceptCloudKitShareWith cloudKitShareMetadata: CKShare.Metadata
-    ) {
-        Task {
-            do {
-                guard let rootRecordID = cloudKitShareMetadata.hierarchicalRootRecordID else {
-                    throw PartnerSharingError.shareUnavailable
-                }
-                try await CloudKitPartnerSharingService().accept(metadata: cloudKitShareMetadata)
-                let zoneID = rootRecordID.zoneID
-                await MainActor.run {
-                    NotificationCenter.default.post(
-                        name: .openTVPartnerShareAccepted,
-                        object: PartnerShareLocation(zoneName: zoneID.zoneName, ownerName: zoneID.ownerName)
-                    )
-                }
-            } catch {
-                await MainActor.run {
-                    NotificationCenter.default.post(
-                        name: .openTVPartnerShareAcceptanceFailed,
-                        object: error.localizedDescription
-                    )
-                }
-            }
-        }
+        configurationForConnecting session: UISceneSession,
+        options: UIScene.ConnectionOptions
+    ) -> UISceneConfiguration {
+        let configuration = UISceneConfiguration(name: nil, sessionRole: session.role)
+        configuration.delegateClass = PartnerSceneDelegate.self
+        return configuration
     }
 }
 
-extension Notification.Name {
-    static let openTVPartnerShareAccepted = Notification.Name("OpenTVPartnerShareAccepted")
-    static let openTVPartnerShareAcceptanceFailed = Notification.Name("OpenTVPartnerShareAcceptanceFailed")
+final class PartnerSceneDelegate: NSObject, UIWindowSceneDelegate {
+    func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
+        if let metadata = options.cloudKitShareMetadata {
+            PartnerShareInbox.shared.receive(metadata)
+        }
+    }
+
+    func windowScene(_ windowScene: UIWindowScene, userDidAcceptCloudKitShareWith metadata: CKShare.Metadata) {
+        PartnerShareInbox.shared.receive(metadata)
+    }
+}
+
+/// Scene connection can precede both the SwiftUI view and restoration of the saved library.
+@MainActor
+final class PartnerShareInbox {
+    static let shared = PartnerShareInbox()
+    typealias Outcome = Result<PartnerShareLocation, PartnerSharingError>
+    private var pending: [Outcome] = []
+    private var handler: ((Outcome) -> Void)?
+    private var accepting = Set<CKRecord.ID>()
+
+    func attach(_ handler: @escaping (Outcome) -> Void) {
+        self.handler = handler
+        let buffered = pending
+        pending.removeAll()
+        buffered.forEach(handler)
+    }
+
+    func deliver(_ outcome: Outcome) {
+        if let handler {
+            handler(outcome)
+        } else {
+            pending.append(outcome)
+        }
+    }
+
+    func receive(_ metadata: CKShare.Metadata) {
+        guard metadata.containerIdentifier == CloudKitPartnerSharingService.containerIdentifier,
+              let root = metadata.hierarchicalRootRecordID, root.recordName == "space-root",
+              root.zoneID.zoneName.hasPrefix("partner-"), metadata.participantRole != .owner else {
+            deliver(.failure(.acceptanceUnavailable))
+            return
+        }
+        guard accepting.insert(root).inserted else { return }
+        Task {
+            defer { accepting.remove(root) }
+            do {
+                if metadata.participantStatus != .accepted {
+                    try await CloudKitPartnerSharingService().accept(metadata: metadata)
+                }
+                deliver(.success(PartnerShareLocation(
+                    zoneName: root.zoneID.zoneName, ownerName: root.zoneID.ownerName
+                )))
+            } catch {
+                deliver(.failure(.acceptanceUnavailable))
+            }
+        }
+    }
 }
 
 @main
@@ -124,15 +161,16 @@ struct OpenTVTrackerApp: App {
                 .environment(\.forcesTrailerPlaybackFailure, forcesTrailerPlaybackFailure)
                 .task {
                     await model.load()
-                    await model.startCloudSyncIfNeeded()
-                }
-                .onReceive(NotificationCenter.default.publisher(for: .openTVPartnerShareAccepted)) { notification in
-                    if let location = notification.object as? PartnerShareLocation {
-                        model.acceptPartnerShare(location)
+                    var joinedDuringLaunch = false
+                    PartnerShareInbox.shared.attach { outcome in
+                        switch outcome {
+                        case .success(let location):
+                            joinedDuringLaunch = true
+                            model.acceptPartnerShare(location)
+                        case .failure(let error): model.persistenceError = error.localizedDescription
+                        }
                     }
-                }
-                .onReceive(NotificationCenter.default.publisher(for: .openTVPartnerShareAcceptanceFailed)) { notification in
-                    model.persistenceError = notification.object as? String
+                    if !joinedDuringLaunch { await model.startCloudSyncIfNeeded() }
                 }
                 .onReceive(NotificationCenter.default.publisher(for: .openTVCloudSharedStateChanged)) { _ in
                     Task { await model.applyLatestCloudSharedState() }

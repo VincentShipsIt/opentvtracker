@@ -34,7 +34,9 @@ actor CloudKitSyncStore {
     func record(for recordID: CKRecord.ID) -> CKRecord? {
         guard var mutation = outbox[recordID.recordName], mutation.recordID == recordID,
               let payload = mutation.payload else { return nil }
-        if recordID.recordName == CloudSyncPayloadCodec.feedID,
+        // A fetch can advance the change tag while an offline edit is queued.
+        // Merge that payload too or the queued snapshot can silently replace the other phone's changes.
+        if ["space-state", CloudSyncPayloadCodec.feedID].contains(recordID.recordName),
            let cached = cachedPayload(recordID: recordID),
            let remote = try? CloudSyncPayloadCodec.decode(cached),
            let local = try? CloudSyncPayloadCodec.decode(payload),

@@ -35,9 +35,11 @@ base64 -i AuthKey_KEYID.p8 | tr -d '\n'
 
 1. Confirm the intended release commit is on `main`. The workflow enforces its exact-SHA checks itself.
 2. Create and publish a GitHub release from a new `vX.Y.Z` tag on that commit. Publishing the release does not start an upload.
-3. From the **TestFlight** workflow on `main`, choose **Run workflow**, enter that tag or its full SHA as the source, and leave gate-only mode disabled.
+3. In [CloudKit Console](CLOUDKIT_SCHEMA.md#promote-to-production), verify **Production** for `iCloud.dev.opentvtracker.app` shows `PartnerSpace`, `PartnerSpaceState` and `cloudkit.share`. Record the date, container, environment and result in the release evidence. If access is unavailable or any type is missing, stop before upload. For an upload, dispatch **TestFlight** from `main` with that tag or full SHA, leave gate-only mode disabled and check the Production sharing confirmation. This is an operator attestation. The workflow has no CloudKit management credential.
 4. Approve the `testflight` environment if it has a reviewer gate.
 5. Watch the **TestFlight** workflow. A successful upload enters Apple's normal build-processing queue before it appears in TestFlight.
+
+The workflow rejects unconfirmed uploads before requesting signing access. Gate-only runs skip this confirmation. Before calling Apple, the upload job verifies the exported IPA signature, app identity, Production CloudKit container and service, push environment, sharing flag, background notifications and nearby permissions. A passing binary check cannot establish server schema or two-account acceptance.
 
 ### Exact-SHA verification contract
 

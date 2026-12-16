@@ -54,13 +54,18 @@ final class NearbyPartnerPairingService {
                 name: NearbyPartnerPairingSupport.advertisedName(from: displayName),
                 type: Self.serviceType
             )
-            listener.stateUpdateHandler = { [weak self] state in
-                Task { @MainActor [weak self] in
+            listener.stateUpdateHandler = { [weak self, weak listener] state in
+                Task { @MainActor [weak self, weak listener] in
+                    guard let listener, self?.listener === listener else { return }
                     self?.handleListenerState(state)
                 }
             }
-            listener.newConnectionHandler = { [weak self] connection in
-                Task { @MainActor [weak self] in
+            listener.newConnectionHandler = { [weak self, weak listener] connection in
+                Task { @MainActor [weak self, weak listener] in
+                    guard let listener, self?.listener === listener else {
+                        connection.cancel()
+                        return
+                    }
                     self?.accept(connection)
                 }
             }
@@ -83,13 +88,15 @@ final class NearbyPartnerPairingService {
             for: .bonjour(type: Self.serviceType, domain: nil),
             using: parameters
         )
-        browser.stateUpdateHandler = { [weak self] state in
-            Task { @MainActor [weak self] in
+        browser.stateUpdateHandler = { [weak self, weak browser] state in
+            Task { @MainActor [weak self, weak browser] in
+                guard let browser, self?.browser === browser else { return }
                 self?.handleBrowserState(state)
             }
         }
-        browser.browseResultsChangedHandler = { [weak self] results, _ in
-            Task { @MainActor [weak self] in
+        browser.browseResultsChangedHandler = { [weak self, weak browser] results, _ in
+            Task { @MainActor [weak self, weak browser] in
+                guard let browser, self?.browser === browser else { return }
                 self?.partners = results
                     .map(NearbyPartner.init(result:))
                     .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
@@ -143,11 +150,14 @@ final class NearbyPartnerPairingService {
         fail("OpenTV could not open the private invitation. Ask your partner to try pairing again.")
     }
 
-    private func handleListenerState(_ listenerState: NWListener.State) {
+}
+
+private extension NearbyPartnerPairingService {
+    func handleListenerState(_ listenerState: NWListener.State) {
         switch listenerState {
         case .ready:
             state = .advertising
-        case .failed:
+        case .failed, .waiting(.dns(Int32(kDNSServiceErr_PolicyDenied))):
             fail(NearbyPartnerPairingSupport.localNetworkMessage)
         case .cancelled:
             break
@@ -158,11 +168,11 @@ final class NearbyPartnerPairingService {
         }
     }
 
-    private func handleBrowserState(_ browserState: NWBrowser.State) {
+    func handleBrowserState(_ browserState: NWBrowser.State) {
         switch browserState {
         case .ready:
             state = .browsing
-        case .failed:
+        case .failed, .waiting(.dns(Int32(kDNSServiceErr_PolicyDenied))):
             fail(NearbyPartnerPairingSupport.localNetworkMessage)
         case .cancelled:
             break
@@ -173,7 +183,7 @@ final class NearbyPartnerPairingService {
         }
     }
 
-    private func accept(_ incomingConnection: NWConnection) {
+    func accept(_ incomingConnection: NWConnection) {
         guard connection == nil else {
             incomingConnection.cancel()
             return
@@ -189,16 +199,16 @@ final class NearbyPartnerPairingService {
         incomingConnection.start(queue: queue)
     }
 
-    private func handleHostingConnectionState(
+    func handleHostingConnectionState(
         _ connectionState: NWConnection.State,
         connection: NWConnection
     ) {
+        guard self.connection === connection else { return }
         switch connectionState {
         case .ready:
             sendInvitation(over: connection)
         case .failed:
-            self.connection = nil
-            state = .advertising
+            fail("Pairing failed. Tap Try again to show a new code.")
         case .cancelled:
             self.connection = nil
         default:
@@ -206,10 +216,11 @@ final class NearbyPartnerPairingService {
         }
     }
 
-    private func handleJoiningConnectionState(
+    func handleJoiningConnectionState(
         _ connectionState: NWConnection.State,
         connection: NWConnection
     ) {
+        guard self.connection === connection else { return }
         switch connectionState {
         case .ready:
             state = .transferring
@@ -223,7 +234,7 @@ final class NearbyPartnerPairingService {
         }
     }
 
-    private func sendInvitation(over connection: NWConnection) {
+    func sendInvitation(over connection: NWConnection) {
         guard let invitationURL else {
             fail(NearbyPartnerPairingError.invalidInvitation.localizedDescription)
             return
@@ -238,6 +249,7 @@ final class NearbyPartnerPairingService {
                 isComplete: true,
                 completion: .contentProcessed { [weak self] error in
                     Task { @MainActor [weak self] in
+                        guard self?.connection === connection else { return }
                         if let error {
                             self?.fail("The invitation could not be sent: \(error.localizedDescription)")
                         } else {
@@ -253,10 +265,10 @@ final class NearbyPartnerPairingService {
         }
     }
 
-    private func receiveInvitation(over connection: NWConnection, accumulated: Data) {
+    func receiveInvitation(over connection: NWConnection, accumulated: Data) {
         connection.receive(minimumIncompleteLength: 1, maximumLength: 1_024) { [weak self] content, _, isComplete, error in
             Task { @MainActor [weak self] in
-                guard let self else { return }
+                guard let self, self.connection === connection else { return }
                 var buffer = accumulated
                 if let content {
                     buffer.append(content)
@@ -289,7 +301,7 @@ final class NearbyPartnerPairingService {
         }
     }
 
-    private func fail(_ message: String) {
+    func fail(_ message: String) {
         listener?.cancel()
         browser?.cancel()
         connection?.cancel()

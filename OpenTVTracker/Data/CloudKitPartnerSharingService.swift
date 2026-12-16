@@ -59,7 +59,8 @@ struct CloudKitPartnerSharingService: PartnerSharingProviding {
             let database = container.privateCloudDatabase
             let rootID = CKRecord.ID(recordName: "space-root", zoneID: Self.zoneID(for: spaceID))
             guard let share = try await Self.existingShare(rootID: rootID, database: database) else {
-                return stored
+                invitationStore.removeAll(spaceID: spaceID)
+                return []
             }
             let merged = PartnerInvitationLinkStore.merging(
                 stored: stored,
@@ -75,7 +76,8 @@ struct CloudKitPartnerSharingService: PartnerSharingProviding {
     func revoke(spaceID: SharedSpace.ID) async throws {
         let zoneID = Self.zoneID(for: spaceID)
         do {
-            _ = try await container.privateCloudDatabase.modifyRecordZones(saving: [], deleting: [zoneID])
+            let result = try await container.privateCloudDatabase.modifyRecordZones(saving: [], deleting: [zoneID])
+            try CloudKitBatchResultValidator.deletedZone(zoneID, in: result.deleteResults)
             invitationStore.removeAll(spaceID: spaceID)
         } catch {
             throw PartnerSharingError.revokeUnavailable
@@ -89,7 +91,8 @@ struct CloudKitPartnerSharingService: PartnerSharingProviding {
             ownerName: space.cloudOwnerName ?? fallbackZoneID.ownerName
         )
         do {
-            _ = try await container.sharedCloudDatabase.modifyRecordZones(saving: [], deleting: [zoneID])
+            let result = try await container.sharedCloudDatabase.modifyRecordZones(saving: [], deleting: [zoneID])
+            try CloudKitBatchResultValidator.deletedZone(zoneID, in: result.deleteResults)
         } catch {
             throw PartnerSharingError.leaveUnavailable
         }
@@ -378,11 +381,12 @@ struct PartnerInvitationLinkStore: @unchecked Sendable {
         stored: [PartnerInvitationLink],
         remote: [PartnerInvitationLink]
     ) -> [PartnerInvitationLink] {
-        var byURL = Dictionary(uniqueKeysWithValues: stored.map { ($0.url, $0) })
-        for link in remote where byURL[link.url] == nil {
-            byURL[link.url] = link
-        }
-        return byURL.values.sorted { $0.createdAt > $1.createdAt }
+        // A claimed participant no longer has a pending invitation. Preserve dates only
+        // for URLs still reported by the owner’s share, even after an app relaunch.
+        let dates = stored.keyedByKeepingLast(\.url)
+        return remote.keyedByKeepingLast(\.url).values
+            .map { dates[$0.url] ?? $0 }
+            .sorted { $0.createdAt > $1.createdAt }
     }
 
     private static func key(for spaceID: SharedSpace.ID) -> String {

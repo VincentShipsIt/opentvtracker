@@ -109,7 +109,9 @@ extension AppModel {
         sharedSpace.cloudZoneName = zoneID.zoneName
         sharedSpace.cloudOwnerName = zoneID.ownerName
         sharedSpace.isCurrentUserShareOwner = true
-        sharedSpace.membershipState = .pending
+        if sharedSpace.resolvedMembershipState != .accepted {
+            sharedSpace.membershipState = .pending
+        }
         sharedSpace.isCloudSharingEnabled = true
         persist()
         Task { await partnerActivityNotifier.requestAuthorization() }
@@ -126,8 +128,9 @@ extension AppModel {
         sharedSpace = sharedSpace.joining(location, as: PartnerDeviceIdentity.currentMember)
         persist()
         Task {
-            await partnerActivityNotifier.requestAuthorization()
+            await flushPendingPersistence()
             await startCloudSyncIfNeeded()
+            await partnerActivityNotifier.requestAuthorization()
         }
     }
 
