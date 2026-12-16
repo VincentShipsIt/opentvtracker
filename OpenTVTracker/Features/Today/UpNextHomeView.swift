@@ -49,6 +49,13 @@ struct UpNextHomeView: View {
                 }
                 .sharedBackgroundVisibility(.hidden)
                 ToolbarItemGroup(placement: .topBarTrailing) {
+                    NavigationLink {
+                        UpcomingCalendarView()
+                    } label: {
+                        Label("Upcoming calendar", systemImage: "calendar")
+                    }
+                    .accessibilityIdentifier("home.upcoming-calendar")
+
                     Button("Library", systemImage: "rectangle.stack") {
                         showsFullLibrary = true
                     }
@@ -78,7 +85,7 @@ struct UpNextHomeView: View {
                 .font(.title3.weight(.bold))
                 .foregroundStyle(.white)
 
-            if model.activeUpNext.isEmpty {
+            if model.upNext.isEmpty {
                 VStack(spacing: 12) {
                     Text("Nothing in progress yet")
                         .font(.headline)
@@ -96,7 +103,7 @@ struct UpNextHomeView: View {
                 .padding(24)
                 .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 16))
             } else {
-                ForEach(Array(model.activeUpNext.enumerated()), id: \.element.id) { index, title in
+                ForEach(Array(model.upNext.enumerated()), id: \.element.id) { index, title in
                     continueCard(for: title, isLead: index == 0)
                 }
             }
@@ -104,9 +111,11 @@ struct UpNextHomeView: View {
     }
 
     private func continueCard(for title: MediaTitle, isLead: Bool) -> some View {
-        UpNextContinueCard(
+        let progress = model.progressSummary(for: title)
+        return UpNextContinueCard(
             title: title,
-            subtitle: continueSubtitle(for: title),
+            subtitle: continueSubtitle(for: title, progress: progress),
+            progressFraction: progress.fraction,
             isLead: isLead,
             onOpen: { path.append(title) },
             onMarkNext: { model.markNextWatched(title.id) }
@@ -156,10 +165,10 @@ struct UpNextHomeView: View {
         }
     }
 
-    private func continueSubtitle(for title: MediaTitle) -> String {
+    private func continueSubtitle(for title: MediaTitle, progress: MediaProgressSummary) -> String {
         var parts: [String] = []
         if let provider = title.providers.first { parts.append(provider.name) }
-        if let progress = title.progress { parts.append(progress.label) }
+        parts.append(progress.label)
         if model.isShared(title.id), let partner = model.primaryPartner {
             parts.append("With \(partner.name)")
         }
@@ -170,13 +179,12 @@ struct UpNextHomeView: View {
 private struct UpNextContinueCard: View {
     let title: MediaTitle
     let subtitle: String
+    let progressFraction: Double
     let isLead: Bool
     let onOpen: () -> Void
     let onMarkNext: () -> Void
 
     var body: some View {
-        let progressFraction = title.progress?.fraction ?? 0.1
-
         ZStack(alignment: .bottomTrailing) {
             Button(action: onOpen) {
                 ZStack(alignment: .bottomLeading) {
@@ -207,7 +215,7 @@ private struct UpNextContinueCard: View {
                                 Capsule().fill(.white.opacity(0.24))
                                 Capsule()
                                     .fill(.white)
-                                    .frame(width: max(proxy.size.width * progressFraction, 12))
+                                    .frame(width: proxy.size.width * progressFraction)
                             }
                         }
                         .frame(height: 3)
@@ -229,7 +237,7 @@ private struct UpNextContinueCard: View {
             }
             .buttonStyle(.plain)
             .padding(14)
-            .accessibilityLabel("Mark next episode of \(title.title) watched")
+            .accessibilityLabel(title.kind == .movie ? "Mark \(title.title) watched" : "Mark next episode of \(title.title) watched")
         }
     }
 }

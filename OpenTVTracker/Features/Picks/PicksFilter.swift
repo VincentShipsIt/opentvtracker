@@ -16,9 +16,9 @@ enum PicksRuntimeFilter: String, CaseIterable, Hashable, Identifiable, Sendable 
     var label: String {
         switch self {
         case .any: "Any length"
-        case .short: "Under 40 min"
-        case .standard: "40–65 min"
-        case .feature: "65+ min"
+        case .short: "Up to 40 min"
+        case .standard: "41–65 min"
+        case .feature: "66+ min"
         }
     }
 

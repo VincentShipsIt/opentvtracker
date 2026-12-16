@@ -241,14 +241,17 @@ final class SharedSuggestionVotesTests: XCTestCase {
     }
 
     func testRankedPicksAppliesRuntimeAndMoodFilters() {
-        let model = AppModel(store: MemoryLibraryStore(), seed: .sample)
+        var seed = LibrarySnapshot.sample
+        seed.selectedProviderIDs = [StreamingProvider.disneyPlus.id, StreamingProvider.max.id]
+        let model = AppModel(store: MemoryLibraryStore(), seed: seed)
         var filter = PicksFilterState()
         filter.runtime = .short
+        filter.mood = .intense
 
         let shortPicks = model.rankedPicks(for: .couple, filter: filter, excludeVoted: false)
 
         XCTAssertFalse(shortPicks.isEmpty)
-        XCTAssertTrue(shortPicks.allSatisfy { $0.runtimeMinutes <= 40 })
+        XCTAssertTrue(shortPicks.allSatisfy { $0.runtimeMinutes <= 40 && $0.mood == .intense })
     }
 
     func testDailyCardsAreDistinctTitles() {

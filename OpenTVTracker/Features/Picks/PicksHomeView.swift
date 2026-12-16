@@ -11,6 +11,7 @@ struct PicksHomeView: View {
     @State private var searchText = ""
     @State private var showsFilters = false
     @State private var path = NavigationPath()
+    @State private var swipeHistory: [MediaTitle.ID] = []
     @State private var matchedTitle: MediaTitle?
 
     var body: some View {
@@ -21,6 +22,7 @@ struct PicksHomeView: View {
                     PicksSwipeDeckView(
                         titles: model.rankedPicks(for: audience, filter: filter, excludeVoted: true),
                         audience: audience,
+                        swipeHistory: $swipeHistory,
                         onSelectTitle: { path.append($0) },
                         onSwitchToGrid: { layoutMode = .grid },
                         onOpenAgent: { selectedTab = .agent },
@@ -30,7 +32,7 @@ struct PicksHomeView: View {
                     .id(audience)
                 case .grid:
                     PicksLibraryGridView(
-                        titles: model.rankedPicks(for: audience, filter: filter, excludeVoted: false),
+                        titles: model.rankedPicks(for: audience, filter: filter, excludeVoted: false, searchText: searchText),
                         audience: audience,
                         searchText: $searchText,
                         onSelectTitle: { path.append($0) },
@@ -63,10 +65,9 @@ struct PicksHomeView: View {
                     )
                 }
             }
-            .task(id: searchText) {
-                guard layoutMode == .grid else { return }
-                await model.searchCatalog(text: searchText)
-            }
+            .onChange(of: audience) { swipeHistory.removeAll() }
+            .onChange(of: model.sharedSpace.cloudOwnerName) { swipeHistory.removeAll() }
+            .onChange(of: model.sharedSpace.cloudZoneName) { swipeHistory.removeAll() }
         }
     }
 

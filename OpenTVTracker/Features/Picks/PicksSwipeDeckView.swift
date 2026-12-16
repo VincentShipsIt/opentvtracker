@@ -7,6 +7,7 @@ struct PicksSwipeDeckView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let titles: [MediaTitle]
     let audience: WatchingAudience
+    @Binding var swipeHistory: [MediaTitle.ID]
     let onSelectTitle: (MediaTitle) -> Void
     let onSwitchToGrid: () -> Void
     let onOpenAgent: () -> Void
@@ -15,7 +16,6 @@ struct PicksSwipeDeckView: View {
 
     @State private var dragOffset: CGSize = .zero
     @State private var isAnimatingOut = false
-    @State private var swipeHistory: [MediaTitle.ID] = []
 
     private let swipeThreshold: CGFloat = 105
 
@@ -163,6 +163,11 @@ struct PicksSwipeDeckView: View {
                     .actionButton(prominent: true)
                 Button("Ask Agent", action: onOpenAgent)
                     .actionButton()
+            }
+            if !swipeHistory.isEmpty {
+                Button("Undo last swipe", systemImage: "arrow.uturn.backward", action: undoLastSwipe)
+                    .actionButton()
+                    .accessibilityIdentifier("picks.undo")
             }
             Button("Reset filters", action: onResetFilters)
                 .font(.footnote.weight(.semibold))

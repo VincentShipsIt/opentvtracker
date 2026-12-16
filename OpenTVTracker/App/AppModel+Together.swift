@@ -242,7 +242,7 @@ extension AppModel {
         let listTitleIDs = (sharedSpace.sharedLists ?? [])
             .filter { !$0.isDeleted }
             .flatMap(\.titleIDs)
-        let voteTitleIDs = (sharedSpace.suggestionVotes ?? []).map(\.titleID)
+        let voteTitleIDs = suggestionVoteBoard.votes.map(\.titleID)
         let dropTitleIDs = (sharedSpace.circleDrops ?? []).map(\.titleID)
         let sharedTitleIDs = Array(Set(sharedSpace.titleIDs + listTitleIDs + voteTitleIDs + dropTitleIDs)).sorted()
         let catalog = discoverableTitles

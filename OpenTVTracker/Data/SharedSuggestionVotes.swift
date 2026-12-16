@@ -91,6 +91,8 @@ struct SharedSuggestionVote: Codable, Hashable, Identifiable, Sendable {
     let memberID: SpaceMember.ID
     var choice: SuggestionVoteChoice
     var votedAt: Date
+    // Keep an undo in the merge stream until every device has seen it.
+    var isRemoved: Bool?
 
     var id: String { Self.id(titleID: titleID, memberID: memberID) }
 
@@ -130,7 +132,8 @@ extension SuggestionVoteReconciler {
                 titleID: vote.titleID,
                 memberID: memberID,
                 choice: vote.choice,
-                votedAt: vote.votedAt
+                votedAt: vote.votedAt,
+                isRemoved: vote.isRemoved
             )
         }
         return merge(remote: [], local: adopted)

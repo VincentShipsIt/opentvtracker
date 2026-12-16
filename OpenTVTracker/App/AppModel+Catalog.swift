@@ -184,6 +184,7 @@ extension AppModel {
         }
         return catalogSearchResults.first(where: { $0.id == id })
             ?? discoveryCatalogTitles.first(where: { $0.id == id })
+            ?? sharedSpace.titleMetadata?.first(where: { $0.id == id })
     }
 
     func mediaTitle(for activity: SharedActivity) -> MediaTitle? {

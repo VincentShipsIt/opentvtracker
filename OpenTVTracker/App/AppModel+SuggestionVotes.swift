@@ -8,7 +8,7 @@ struct SocialWhisper: Equatable, Sendable {
 extension AppModel {
     var suggestionVoteBoard: SuggestionVoteBoard {
         SuggestionVoteBoard(
-            votes: sharedSpace.suggestionVotes ?? [],
+            votes: (sharedSpace.suggestionVotes ?? []).filter { $0.isRemoved != true },
             currentMemberID: currentMemberID
         )
     }
@@ -87,26 +87,33 @@ extension AppModel {
     func rankedPicks(
         for audience: WatchingAudience,
         filter: PicksFilterState,
-        excludeVoted: Bool
+        excludeVoted: Bool,
+        searchText: String = ""
     ) -> [MediaTitle] {
         let board = voteBoard(for: audience)
         var seenIDs: Set<MediaTitle.ID> = []
-        let pool = (recommendations + discoverableTitles + catalogSearchResults)
-            .filter { seenIDs.insert($0.id).inserted }
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let remote = !query.isEmpty && query == catalogSearchQuery ? catalogSearchResults : []
+        let local = (discoverableTitles + recommendations).filter { title in
+            query.isEmpty || title.title.localizedCaseInsensitiveContains(query)
+                || title.genres.contains { $0.localizedCaseInsensitiveContains(query) }
+                || title.providers.contains { $0.name.localizedCaseInsensitiveContains(query) }
+        }
+        let pool = (remote + local).filter { seenIDs.insert($0.id).inserted }
 
         let base = pool.filter { title in
             if excludeVoted, board.myChoice(for: title.id) != nil { return false }
-            if excludeVoted, title.state == .completed || title.state == .dropped || title.isDisliked == true { return false }
+            if excludeVoted, !title.isRecommendationEligible { return false }
             if let kind = filter.kind, title.kind != kind { return false }
             if !filter.runtime.matches(title.runtimeMinutes) { return false }
             if filter.mood != .any, title.mood != filter.mood { return false }
             return true
         }
 
-        let providerMatches = selectedProviderIDs.isEmpty
+        let candidates = selectedProviderIDs.isEmpty
             ? base
             : base.filter(isAvailableOnSelectedProviders)
-        let candidates = providerMatches.isEmpty ? base : providerMatches
+        if !query.isEmpty { return candidates }
 
         let profiles = audience.prefersSharedTastes ? (sharedSpace.tasteProfiles ?? []) : []
         return candidates.sorted { lhs, rhs in
@@ -155,13 +162,14 @@ extension AppModel {
         let titleID = title.id
         let memberID = currentMemberID
         var votes = sharedSpace.suggestionVotes ?? []
+        let prior = votes.first { $0.titleID == titleID && $0.memberID == memberID }
         votes.removeAll { $0.titleID == titleID && $0.memberID == memberID }
         votes.append(
             SharedSuggestionVote(
                 titleID: titleID,
                 memberID: memberID,
                 choice: choice,
-                votedAt: date
+                votedAt: max(date, prior?.votedAt.addingTimeInterval(1) ?? date)
             )
         )
         sharedSpace.suggestionVotes = votes
@@ -179,8 +187,11 @@ extension AppModel {
             return
         }
         let memberID = currentMemberID
-        guard var votes = sharedSpace.suggestionVotes else { return }
-        votes.removeAll { $0.titleID == titleID && $0.memberID == memberID }
+        guard var votes = sharedSpace.suggestionVotes,
+              let index = votes.firstIndex(where: { $0.titleID == titleID && $0.memberID == memberID }) else { return }
+        // CloudKit payload dates have second precision. A rapid undo must still win.
+        votes[index].isRemoved = true
+        votes[index].votedAt = max(.now, votes[index].votedAt.addingTimeInterval(1))
         sharedSpace.suggestionVotes = votes
         prepareSharedTitleMetadataForSync()
         persist()

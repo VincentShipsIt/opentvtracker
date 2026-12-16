@@ -18,21 +18,10 @@ struct PicksLibraryGridView: View {
         searchText.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private var displayedTitles: [MediaTitle] {
-        guard !trimmedSearch.isEmpty else { return titles }
-        var seen: Set<MediaTitle.ID> = []
-        let localMatches = titles.filter {
-            $0.title.localizedCaseInsensitiveContains(trimmedSearch)
-                || $0.genres.contains { $0.localizedCaseInsensitiveContains(trimmedSearch) }
-                || $0.providers.contains { $0.name.localizedCaseInsensitiveContains(trimmedSearch) }
-        }
-        return (model.catalogSearchResults + localMatches).filter { seen.insert($0.id).inserted }
-    }
-
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
-                if trimmedSearch.isEmpty, let hero = displayedTitles.first {
+                if trimmedSearch.isEmpty, let hero = titles.first {
                     heroBanner(for: hero)
                 } else {
                     Color.clear.frame(height: 108)
@@ -52,27 +41,20 @@ struct PicksLibraryGridView: View {
                             .monospacedDigit()
                     }
 
-                    if gridTitles.isEmpty {
-                        ContentUnavailableView(
-                            trimmedSearch.isEmpty ? "No matching picks" : "No results for “\(trimmedSearch)”",
-                            systemImage: "film.stack",
-                            description: Text("Try clearing a filter or searching another title.")
-                        )
-                        .padding(.vertical, 32)
-                    } else {
-                        LazyVGrid(columns: columns, spacing: 10) {
-                            ForEach(gridTitles) { title in
-                                gridTile(for: title)
-                                    .task {
-                                        if trimmedSearch.isEmpty,
-                                           title.id == gridTitles.last?.id,
-                                           model.hasMoreDiscoveryCatalogTitles {
-                                            await model.loadMoreDiscoveryCatalog()
-                                        }
+                    LazyVGrid(columns: columns, spacing: 10) {
+                        ForEach(gridTitles) { title in
+                            gridTile(for: title)
+                                .task {
+                                    guard title.id == gridTitles.last?.id else { return }
+                                    if trimmedSearch.isEmpty, model.hasMoreDiscoveryCatalogTitles, model.discoveryCatalogError == nil {
+                                        await model.loadMoreDiscoveryCatalog()
+                                    } else if !trimmedSearch.isEmpty, model.catalogSearchError == nil {
+                                        await model.loadMoreCatalogResults(text: trimmedSearch)
                                     }
-                            }
+                                }
                         }
                     }
+                    resultFooter
                 }
                 .padding(.horizontal, 14)
                 .padding(.top, 10)
@@ -83,6 +65,52 @@ struct PicksLibraryGridView: View {
         .ignoresSafeArea(edges: .top)
         .scrollDismissesKeyboard(.interactively)
         .accessibilityIdentifier("picks.library-grid")
+        .task(id: trimmedSearch) { await model.searchCatalog(text: trimmedSearch) }
+    }
+
+    @ViewBuilder
+    private var resultFooter: some View {
+        let browsing = trimmedSearch.isEmpty
+        let loading = browsing ? model.isLoadingDiscoveryCatalog : model.isSearchingCatalog
+        let error = browsing ? model.discoveryCatalogError : model.catalogSearchError
+        let hasMore = browsing ? model.hasMoreDiscoveryCatalogTitles : model.hasMoreCatalogResults
+        if loading {
+            ProgressView().frame(maxWidth: .infinity)
+        } else if error != nil {
+            VStack(spacing: 10) {
+                Text(browsing ? "Couldn’t load more picks." : "Couldn’t finish searching the catalog.")
+                Button("Try again") { Task { await loadNextPage() } }
+                    .actionButton()
+            }
+            .frame(maxWidth: .infinity)
+        } else {
+            if titles.isEmpty {
+                ContentUnavailableView(
+                    browsing ? "No matching picks" : "No results for “\(trimmedSearch)”",
+                    systemImage: "film.stack",
+                    description: Text("Try clearing a filter or searching another title.")
+                )
+            }
+            if hasMore {
+                Button("Load more") { Task { await loadNextPage() } }
+                    .actionButton()
+                    .frame(maxWidth: .infinity)
+            }
+        }
+    }
+
+    private func loadNextPage() async {
+        if trimmedSearch.isEmpty {
+            if model.discoveryCatalogTitles.isEmpty {
+                await model.refreshDiscoveryCatalog()
+            } else {
+                await model.loadMoreDiscoveryCatalog()
+            }
+        } else if model.catalogSearchPage == 0 {
+            await model.searchCatalog(text: trimmedSearch)
+        } else {
+            await model.loadMoreCatalogResults(text: trimmedSearch)
+        }
     }
 
     private var sectionHeading: String {
@@ -95,8 +123,8 @@ struct PicksLibraryGridView: View {
     }
 
     private var gridTitles: [MediaTitle] {
-        guard trimmedSearch.isEmpty else { return displayedTitles }
-        return Array(displayedTitles.dropFirst())
+        guard trimmedSearch.isEmpty else { return titles }
+        return Array(titles.dropFirst())
     }
 
     private func heroBanner(for title: MediaTitle) -> some View {
