@@ -1,18 +1,20 @@
 import SwiftUI
 
-/// Primary front door: full-screen Tinder-style swipe deck with 1-tap toggle to an Apple TV Library Grid.
+/// Primary front door: Discovery Wall with 1-tap toggle to the full-screen Tinder-style swipe deck.
 struct PicksHomeView: View {
     @Environment(AppModel.self) private var model
     @Binding var audience: WatchingAudience
     @Binding var selectedTab: AppTab
 
-    @State private var layoutMode: PicksLayoutMode = .swipe
+    @State private var layoutMode: PicksLayoutMode = .grid
     @State private var filter = PicksFilterState()
     @State private var searchText = ""
+    @State private var searchIncludesAllCatalog = false
     @State private var showsFilters = false
     @State private var path = NavigationPath()
     @State private var swipeHistory: [MediaTitle.ID] = []
     @State private var matchedTitle: MediaTitle?
+    @State private var recommendTitle: MediaTitle?
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -32,10 +34,19 @@ struct PicksHomeView: View {
                     .id(audience)
                 case .grid:
                     PicksLibraryGridView(
-                        titles: model.rankedPicks(for: audience, filter: filter, excludeVoted: false, searchText: searchText),
+                        titles: model.rankedPicks(
+                            for: audience,
+                            filter: filter,
+                            excludeVoted: false,
+                            searchText: searchText,
+                            restrictToSelectedProviders: searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                                || !searchIncludesAllCatalog
+                        ),
                         audience: audience,
                         searchText: $searchText,
+                        searchIncludesAllCatalog: $searchIncludesAllCatalog,
                         onSelectTitle: { path.append($0) },
+                        onRecommend: { recommendTitle = $0 },
                         onMatched: { matchedTitle = $0 }
                     )
                 }
@@ -48,6 +59,9 @@ struct PicksHomeView: View {
             }
             .sheet(isPresented: $showsFilters) {
                 PicksFilterSheet(filter: $filter)
+            }
+            .sheet(item: $recommendTitle) { title in
+                RecommendToGroupSheet(title: title)
             }
             .overlay {
                 if let matchedTitle {

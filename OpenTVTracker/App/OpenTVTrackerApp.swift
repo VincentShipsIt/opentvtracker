@@ -14,11 +14,34 @@ final class OpenTVAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificati
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
         UNUserNotificationCenter.current().delegate = self
+        // Register for APNs so CloudKit CKSyncEngine database subscriptions deliver
+        // silent pushes when a group member sends a show recommendation or votes.
+        #if !targetEnvironment(simulator)
+        application.registerForRemoteNotifications()
+        #endif
         // A shake is the space switch, and UIKit's own shake-to-undo would otherwise eat
         // the same gesture behind a system alert. Nothing in the app edits text outside a
         // field that manages its own undo, so there is nothing to give up here.
         application.applicationSupportsShakeToEdit = false
         return true
+    }
+
+    func application(
+        _ application: UIApplication,
+        didReceiveRemoteNotification userInfo: [AnyHashable: Any],
+        fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void
+    ) {
+        guard CKNotification(fromRemoteNotificationDictionary: userInfo) != nil else {
+            completionHandler(.noData)
+            return
+        }
+        Task {
+            await CloudKitSyncCoordinator.shared.start()
+            await MainActor.run {
+                NotificationCenter.default.post(name: .openTVCloudSharedStateChanged, object: nil)
+            }
+            completionHandler(.newData)
+        }
     }
 
     nonisolated func userNotificationCenter(

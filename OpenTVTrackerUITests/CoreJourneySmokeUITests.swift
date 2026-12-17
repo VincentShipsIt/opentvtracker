@@ -52,7 +52,6 @@ final class CoreJourneySmokeUITests: XCTestCase {
     func testSearchOpensDetailsAndInAppTrailerFallback() {
         launchCoreJourneys()
         app.tabBars.buttons["Picks"].tap()
-        app.buttons["picks.layout-toggle"].tap()
 
         let searchField = app.textFields["picks.grid-search"]
         assertExists(searchField)
@@ -83,7 +82,6 @@ final class CoreJourneySmokeUITests: XCTestCase {
     func testPicksGridBrowsesCatalogWithoutSearching() {
         launchCoreJourneys()
         app.tabBars.buttons["Picks"].tap()
-        app.buttons["picks.layout-toggle"].tap()
 
         let grid = app.descendants(matching: .any)["picks.library-grid"]
         assertExists(grid)

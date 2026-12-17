@@ -8,6 +8,7 @@ struct ChatHomeView: View {
     @State private var prompt = ""
     @State private var voice = VoiceSearchTranscriber()
     @State private var path = NavigationPath()
+    @State private var recommendTitle: MediaTitle?
     @FocusState private var isPromptFocused: Bool
 
     private static let bottomAnchor = "chat.bottom-anchor"
@@ -71,6 +72,9 @@ struct ChatHomeView: View {
             .navigationDestination(for: MediaTitle.self) { title in
                 MediaDetailView(titleID: title.id)
             }
+            .sheet(item: $recommendTitle) { title in
+                RecommendToGroupSheet(title: title)
+            }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 AssistantComposer(
                     prompt: $prompt,
@@ -128,11 +132,8 @@ struct ChatHomeView: View {
 
     private var emptySubtitle: String {
         switch audience {
-        case .couple:
-            let name = model.primaryPartner?.name ?? "your partner"
-            return "Tell me the mood for you & \(name). I’ll pick from your streaming services and shared taste."
-        case .circle:
-            return "Tell me the vibe for your close circle and I’ll find picks with the highest overlap."
+        case .couple, .circle:
+            return "Tell me the mood for \(model.activeWatchGroup.name). I’ll pick from your streaming services and shared taste."
         case .solo:
             return "Tell me a mood, genre, or runtime and I’ll curate from your subscriptions."
         }
@@ -166,35 +167,50 @@ struct ChatHomeView: View {
     }
 
     private func agentPosterCard(_ match: DiscoveryAssistantMatch) -> some View {
-        Button {
-            path.append(match.title)
-        } label: {
-            ZStack(alignment: .bottomLeading) {
-                PosterArtwork(title: match.title, cornerRadius: 14, artworkOnly: true)
-                    .frame(width: 132, height: 192)
+        ZStack(alignment: .topTrailing) {
+            Button {
+                path.append(match.title)
+            } label: {
+                ZStack(alignment: .bottomLeading) {
+                    PosterArtwork(title: match.title, cornerRadius: 14, artworkOnly: true)
+                        .frame(width: 132, height: 192)
 
-                LinearGradient(
-                    colors: [.clear, .black.opacity(0.94)],
-                    startPoint: .center,
-                    endPoint: .bottom
-                )
-                .clipShape(.rect(cornerRadius: 14))
+                    LinearGradient(
+                        colors: [.clear, .black.opacity(0.94)],
+                        startPoint: .center,
+                        endPoint: .bottom
+                    )
+                    .clipShape(.rect(cornerRadius: 14))
 
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(match.title.title)
-                        .font(.subheadline.weight(.bold))
-                        .foregroundStyle(.white)
-                        .lineLimit(2)
-                    Text(posterMeta(for: match.title))
-                        .font(.caption2)
-                        .foregroundStyle(.white.opacity(0.7))
-                        .lineLimit(1)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(match.title.title)
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(.white)
+                            .lineLimit(2)
+                        Text(posterMeta(for: match.title))
+                            .font(.caption2)
+                            .foregroundStyle(.white.opacity(0.7))
+                            .lineLimit(1)
+                    }
+                    .padding(10)
                 }
-                .padding(10)
+                .frame(width: 132, height: 192)
             }
-            .frame(width: 132, height: 192)
+            .buttonStyle(.plain)
+
+            Button {
+                recommendTitle = match.title
+            } label: {
+                Image(systemName: "paperplane.fill")
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 28, height: 28)
+                    .background(Color.black.opacity(0.6), in: Circle())
+            }
+            .buttonStyle(.plain)
+            .padding(8)
+            .accessibilityLabel("Recommend \(match.title.title) to a group")
         }
-        .buttonStyle(.plain)
         .accessibilityIdentifier("suggestion.card.\(match.title.id)")
     }
 

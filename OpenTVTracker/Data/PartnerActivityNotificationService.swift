@@ -51,11 +51,13 @@ struct SystemPartnerNotificationCenter: PartnerNotificationCenterProviding, @unc
 
 actor PartnerActivityNotificationService: PartnerActivityNotifying {
     private static let seenActivityIDsKey = "opentv.partner-notifications.seen-activity-ids"
+    private static let seenDropIDsKey = "opentv.partner-notifications.seen-drop-ids"
 
     private let notificationCenter: any PartnerNotificationCenterProviding
     private let defaults: UserDefaults
     private let now: @Sendable () -> Date
     private var inFlightActivityIDs: Set<SharedActivity.ID> = []
+    private var inFlightDropIDs: Set<CircleDrop.ID> = []
 
     init(
         notificationCenter: any PartnerNotificationCenterProviding = SystemPartnerNotificationCenter(),
@@ -118,6 +120,104 @@ actor PartnerActivityNotificationService: PartnerActivityNotifying {
                 forKey: Self.seenActivityIDsKey
             )
         }
+    }
+
+    func notify(
+        about drops: [CircleDrop],
+        in space: SharedSpace
+    ) async {
+        guard !drops.isEmpty else { return }
+
+        let seenDropIDs = defaults.stringArray(forKey: Self.seenDropIDsKey) ?? []
+        let notifications = CircleDropNotificationPlanner.notifications(
+            for: drops,
+            in: space,
+            excluding: Set(seenDropIDs).union(inFlightDropIDs),
+            now: now()
+        )
+        guard !notifications.isEmpty else { return }
+
+        let plannedDropIDs = Set(notifications.map(\.id))
+        inFlightDropIDs.formUnion(plannedDropIDs)
+        defer { inFlightDropIDs.subtract(plannedDropIDs) }
+        guard (await notificationCenter.authorization()).allowsScheduling else { return }
+
+        var deliveredDropIDs: [CircleDrop.ID] = []
+        for notification in notifications {
+            do {
+                try await notificationCenter.add(PartnerActivityNotificationRequest(
+                    identifier: "circle-drop-\(notification.id)",
+                    title: notification.title,
+                    body: notification.body,
+                    titleID: notification.titleID
+                ))
+                deliveredDropIDs.append(notification.id)
+            } catch {
+                continue
+            }
+        }
+        if !deliveredDropIDs.isEmpty {
+            let currentSeenDropIDs = defaults.stringArray(forKey: Self.seenDropIDsKey) ?? []
+            defaults.set(
+                PartnerActivitySeenState.appending(
+                    deliveredDropIDs,
+                    to: currentSeenDropIDs
+                ),
+                forKey: Self.seenDropIDsKey
+            )
+        }
+    }
+}
+
+struct CircleDropNotification: Hashable, Sendable {
+    let id: CircleDrop.ID
+    let title: String
+    let body: String
+    let titleID: MediaTitle.ID
+}
+
+enum CircleDropNotificationPlanner {
+    private static let maximumAge: TimeInterval = 24 * 60 * 60
+    private static let maximumFutureClockSkew: TimeInterval = 5 * 60
+    private static let maximumNotificationsPerSync = 3
+
+    static func notifications(
+        for drops: [CircleDrop],
+        in space: SharedSpace,
+        excluding seenDropIDs: Set<CircleDrop.ID>,
+        now: Date
+    ) -> [CircleDropNotification] {
+        let currentMemberID = space.resolvedCurrentMemberID
+        let titlesByID = (space.titleMetadata ?? []).keyedByKeepingFirst(\.id)
+        let groupName = space.name.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        return drops
+            .filter { drop in
+                guard drop.senderID != currentMemberID,
+                      !seenDropIDs.contains(drop.id) else {
+                    return false
+                }
+                let age = now.timeIntervalSince(drop.createdAt)
+                return age <= maximumAge && age >= -maximumFutureClockSkew
+            }
+            .sorted { $0.createdAt < $1.createdAt }
+            .suffix(maximumNotificationsPerSync)
+            .map { drop in
+                let titleName = titlesByID[drop.titleID]?.title ?? "a show"
+                let note = drop.note.trimmingCharacters(in: .whitespacesAndNewlines)
+                let heading = groupName.isEmpty
+                    ? "\(drop.senderName) recommended \(titleName)"
+                    : "\(drop.senderName) in \(groupName)"
+                let body = note.isEmpty
+                    ? "Recommended \(titleName) to watch together."
+                    : "\(titleName): “\(note)”"
+                return CircleDropNotification(
+                    id: drop.id,
+                    title: heading,
+                    body: body,
+                    titleID: drop.titleID
+                )
+            }
     }
 }
 

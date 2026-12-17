@@ -125,12 +125,41 @@ extension AppModel {
     }
 
     func acceptPartnerShare(_ location: PartnerShareLocation) {
-        sharedSpace = sharedSpace.joining(location, as: PartnerDeviceIdentity.currentMember)
+        let member = PartnerDeviceIdentity.currentMember
+        if let existingIndex = sharedSpaces.firstIndex(where: { $0.cloudZoneName == location.zoneName }) {
+            sharedSpaces[existingIndex] = sharedSpaces[existingIndex].joining(location, as: member)
+            activeSharedSpaceID = sharedSpaces[existingIndex].id
+        } else if !sharedSpace.isCloudSharingEnabled,
+                  (sharedSpace.circleDrops ?? []).isEmpty,
+                  (sharedSpace.suggestionVotes ?? []).isEmpty,
+                  sharedSpace.titleIDs.isEmpty {
+            sharedSpace = sharedSpace.joining(location, as: member)
+        } else {
+            let joined = SharedSpace(
+                id: "group-\(UUID().uuidString.lowercased())",
+                name: "Shared Group",
+                members: [member],
+                titleIDs: [],
+                activity: [],
+                isCloudSharingEnabled: true,
+                membershipState: .accepted,
+                watchEvents: [],
+                tasteProfiles: [],
+                reactions: [],
+                notes: [],
+                conversationDeletions: [],
+                isCurrentUserShareOwner: false
+            ).joining(location, as: member)
+            sharedSpaces.append(joined)
+            activeSharedSpaceID = joined.id
+        }
+        let targetID = activeSharedSpaceID
         persist()
         Task {
             await flushPendingPersistence()
             await startCloudSyncIfNeeded()
             await partnerActivityNotifier.requestAuthorization()
+            syncSharedStateSoon(for: targetID)
         }
     }
 

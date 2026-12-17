@@ -25,7 +25,8 @@ final class AppModel {
         didSet { rebuildTitleIndex() }
     }
     var soloVotes: [SharedSuggestionVote] = []
-    var sharedSpace: SharedSpace
+    var sharedSpaces: [SharedSpace]
+    var activeSharedSpaceID: SharedSpace.ID
     var diaryEntries: [ViewingDiaryEntry]
     var lists: [MediaList]
     private(set) var selectedProviderIDs: Set<StreamingProvider.ID>
@@ -104,7 +105,8 @@ final class AppModel {
             self.catalogService = LocalCatalogService(titles: seed.titles)
         }
         self.seed = seed
-        sharedSpace = seed.sharedSpace
+        sharedSpaces = [seed.sharedSpace] + (seed.additionalSharedSpaces ?? [])
+        activeSharedSpaceID = seed.activeSharedSpaceID ?? seed.sharedSpace.id
         diaryEntries = []
         lists = []
         selectedProviderIDs = LibrarySnapshotHydration.defaultProviderIDs
@@ -150,9 +152,11 @@ final class AppModel {
         return titles.filter { sharedIDs.contains($0.id) }
     }
     var snapshot: LibrarySnapshot {
-        LibrarySnapshot(
+        let primary = sharedSpaces.first ?? sharedSpace
+        let extras = Array(sharedSpaces.dropFirst())
+        return LibrarySnapshot(
             titles: titles,
-            sharedSpace: sharedSpace,
+            sharedSpace: primary,
             selectedProviderIDs: selectedProviderIDs,
             allowsAIReranking: allowsAIReranking,
             streamingRegionCode: streamingRegionOverride?.code,
@@ -163,7 +167,9 @@ final class AppModel {
             traktSyncState: traktSyncState,
             hasCompletedFirstRun: hasCompletedFirstRun,
             soloVotes: soloVotes.isEmpty ? nil : soloVotes,
-            lists: lists
+            lists: lists,
+            additionalSharedSpaces: extras.isEmpty ? nil : extras,
+            activeSharedSpaceID: activeSharedSpaceID == primary.id ? nil : activeSharedSpaceID
         )
     }
 
@@ -341,7 +347,8 @@ extension AppModel {
     func applyLibraryState(titles newTitles: [MediaTitle], preferences: LibrarySnapshotHydration.Preferences) {
         titles = LibraryTitleIndex.deduplicated(newTitles)
         soloVotes = preferences.soloVotes
-        sharedSpace = preferences.sharedSpace
+        sharedSpaces = preferences.sharedSpaces.isEmpty ? [preferences.sharedSpace] : preferences.sharedSpaces
+        activeSharedSpaceID = preferences.activeSharedSpaceID
         diaryEntries = preferences.diaryEntries
         lists = preferences.lists
         selectedProviderIDs = preferences.selectedProviderIDs

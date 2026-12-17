@@ -1,12 +1,14 @@
 import SwiftUI
 
-/// Apple TV-style browse layout: edge-to-edge full-bleed hero banner + 2-column poster grid.
+/// Discovery Wall: edge-to-edge hero banner + 2-column poster grid with 1-tap Recommend to Group.
 struct PicksLibraryGridView: View {
     @Environment(AppModel.self) private var model
     let titles: [MediaTitle]
     let audience: WatchingAudience
     @Binding var searchText: String
+    @Binding var searchIncludesAllCatalog: Bool
     let onSelectTitle: (MediaTitle) -> Void
+    let onRecommend: (MediaTitle) -> Void
     let onMatched: (MediaTitle) -> Void
 
     private let columns = [
@@ -35,6 +37,23 @@ struct PicksLibraryGridView: View {
                             .font(.title3.weight(.bold))
                             .foregroundStyle(.white)
                         Spacer()
+                        if !trimmedSearch.isEmpty, !model.selectedProviderIDs.isEmpty {
+                            Button {
+                                searchIncludesAllCatalog.toggle()
+                            } label: {
+                                Text(searchIncludesAllCatalog ? "All catalog" : "My services")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(searchIncludesAllCatalog ? .black : .white)
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 5)
+                                    .background(
+                                        searchIncludesAllCatalog ? Color.white : Color.white.opacity(0.14),
+                                        in: Capsule()
+                                    )
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("picks.search-catalog-scope")
+                        }
                         Text("\(gridTitles.count) titles")
                             .font(.caption.weight(.medium))
                             .foregroundStyle(.secondary)
@@ -116,9 +135,10 @@ struct PicksLibraryGridView: View {
     private var sectionHeading: String {
         if !trimmedSearch.isEmpty { return "Search results" }
         switch audience {
-        case .couple: return "Browse for Us"
-        case .circle: return "Circle Library"
-        case .solo: return "All Picks"
+        case .couple, .circle:
+            return "Discover for \(model.activeWatchGroup.name)"
+        case .solo:
+            return "Discover Solo"
         }
     }
 
@@ -173,8 +193,7 @@ struct PicksLibraryGridView: View {
 
     private var heroKicker: String {
         switch audience {
-        case .couple: "Top pick for us"
-        case .circle: "Top pick for your circle"
+        case .couple, .circle: "Top pick for \(model.activeWatchGroup.name)"
         case .solo: "Top pick tonight"
         }
     }
@@ -222,6 +241,7 @@ struct PicksLibraryGridView: View {
             isLiked: isLiked,
             partnerInitials: otherLiked ? model.matchingMember(for: title.id).map { AppAccessibility.displayedInitials($0.initials) } : nil,
             onSelect: { onSelectTitle(title) },
+            onRecommend: { onRecommend(title) },
             onToggleLike: {
                 if isLiked {
                     model.clearSuggestionVote(for: title.id, audience: audience)
@@ -239,6 +259,7 @@ private struct PicksGridTile: View {
     let isLiked: Bool
     let partnerInitials: String?
     let onSelect: () -> Void
+    let onRecommend: () -> Void
     let onToggleLike: () -> Void
 
     var body: some View {
@@ -281,16 +302,29 @@ private struct PicksGridTile: View {
                     .allowsHitTesting(false)
             }
 
-            Button(action: onToggleLike) {
-                Image(systemName: isLiked ? "heart.fill" : "heart")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(isLiked ? .black : .white)
-                    .frame(width: 30, height: 30)
-                    .background(isLiked ? Color.green : Color.black.opacity(0.55), in: Circle())
+            HStack(spacing: 6) {
+                Button(action: onRecommend) {
+                    Image(systemName: "paperplane.fill")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 30, height: 30)
+                        .background(Color.black.opacity(0.55), in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Recommend \(title.title) to a group")
+                .accessibilityIdentifier("picks.grid-recommend.\(title.id)")
+
+                Button(action: onToggleLike) {
+                    Image(systemName: isLiked ? "heart.fill" : "heart")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(isLiked ? .black : .white)
+                        .frame(width: 30, height: 30)
+                        .background(isLiked ? Color.green : Color.black.opacity(0.55), in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(isLiked ? "Remove like for \(title.title)" : "Like \(title.title)")
             }
-            .buttonStyle(.plain)
             .padding(8)
-            .accessibilityLabel(isLiked ? "Remove like for \(title.title)" : "Like \(title.title)")
         }
         .accessibilityIdentifier("picks.grid-tile.\(title.id)")
     }

@@ -235,8 +235,53 @@ extension TogetherExperienceTests {
         filter.kind = .series
         let results = model.rankedPicks(for: .solo, filter: filter, excludeVoted: false, searchText: "fuzzy")
         XCTAssertEqual(results.map(\.id), [remote[0].id, remote[2].id])
+        let fullCatalogResults = model.rankedPicks(
+            for: .solo,
+            filter: filter,
+            excludeVoted: false,
+            searchText: "fuzzy",
+            restrictToSelectedProviders: false
+        )
+        XCTAssertEqual(fullCatalogResults.map(\.id), [remote[0].id, remote[1].id, remote[2].id])
         model.titles = [remote[1]]
         XCTAssertTrue(model.rankedPicks(for: .solo, filter: filter, excludeVoted: false).isEmpty)
+    }
+
+    func testMultiGroupCreationDropAndRecommendationNotificationPlanning() throws {
+        let model = AppModel(store: MemoryLibraryStore(), seed: .sample)
+        let originalGroupID = model.activeSharedSpaceID
+        let friendsGroup = model.createWatchGroup(named: "Friday Crew")
+        XCTAssertEqual(model.watchGroups.count, 2)
+        XCTAssertEqual(model.activeWatchGroup.id, friendsGroup.id)
+
+        let title = try XCTUnwrap(model.titles.first)
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        model.dropToGroup(title, groupID: originalGroupID, note: "Date night pick!", at: now)
+
+        model.selectWatchGroup(originalGroupID)
+        XCTAssertEqual(model.circleDrops.first?.titleID, title.id)
+        XCTAssertEqual(model.circleDrops.first?.note, "Date night pick!")
+
+        let incomingDrop = CircleDrop(
+            id: "drop-from-friend",
+            titleID: title.id,
+            senderID: "friend-1",
+            senderName: "Alex",
+            senderInitials: "AL",
+            note: "Must watch tonight",
+            createdAt: now
+        )
+        var space = friendsGroup
+        space.titleMetadata = [title]
+        let planned = CircleDropNotificationPlanner.notifications(
+            for: [incomingDrop],
+            in: space,
+            excluding: [],
+            now: now.addingTimeInterval(30)
+        )
+        XCTAssertEqual(planned.count, 1)
+        XCTAssertEqual(planned.first?.title, "Alex in Friday Crew")
+        XCTAssertEqual(planned.first?.body, "\(title.title): “Must watch tonight”")
     }
 
     func testDeckExcludesDismissedAndCaughtUpWhileGridKeepsThem() {

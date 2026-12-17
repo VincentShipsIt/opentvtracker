@@ -6,6 +6,78 @@ struct SocialWhisper: Equatable, Sendable {
 }
 
 extension AppModel {
+    var sharedSpace: SharedSpace {
+        get {
+            sharedSpaces.first(where: { $0.id == activeSharedSpaceID })
+                ?? sharedSpaces.first
+                ?? LibrarySnapshot.empty.sharedSpace
+        }
+        set {
+            if let index = sharedSpaces.firstIndex(where: { $0.id == newValue.id }) {
+                sharedSpaces[index] = newValue
+                activeSharedSpaceID = newValue.id
+            } else if let activeIndex = sharedSpaces.firstIndex(where: { $0.id == activeSharedSpaceID }) {
+                sharedSpaces[activeIndex] = newValue
+                activeSharedSpaceID = newValue.id
+            } else {
+                sharedSpaces.insert(newValue, at: 0)
+                activeSharedSpaceID = newValue.id
+            }
+        }
+    }
+
+    var watchGroups: [SharedSpace] { sharedSpaces }
+    var activeWatchGroup: SharedSpace { sharedSpace }
+
+    func selectWatchGroup(_ id: SharedSpace.ID) {
+        guard sharedSpaces.contains(where: { $0.id == id }) else { return }
+        activeSharedSpaceID = id
+        persist()
+        if sharedSpace.isCloudSharingEnabled { syncSharedStateSoon(for: id) }
+    }
+
+    @discardableResult
+    func createWatchGroup(named rawName: String) -> SharedSpace {
+        let trimmed = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let name = trimmed.isEmpty ? "Watch Group \(sharedSpaces.count + 1)" : trimmed
+        let group = SharedSpace(
+            id: "group-\(UUID().uuidString.lowercased())",
+            name: name,
+            members: [currentMember],
+            titleIDs: [],
+            activity: [],
+            isCloudSharingEnabled: false,
+            membershipState: .local,
+            watchEvents: [],
+            tasteProfiles: [],
+            reactions: [],
+            notes: [],
+            conversationDeletions: [],
+            isCurrentUserShareOwner: true
+        )
+        sharedSpaces.append(group)
+        activeSharedSpaceID = group.id
+        persist()
+        return group
+    }
+
+    func renameWatchGroup(_ id: SharedSpace.ID, to rawName: String) {
+        let trimmed = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, let index = sharedSpaces.firstIndex(where: { $0.id == id }) else { return }
+        sharedSpaces[index].name = trimmed
+        persist()
+        syncSharedStateSoon(for: id)
+    }
+
+    func deleteWatchGroup(_ id: SharedSpace.ID) {
+        guard sharedSpaces.count > 1, let index = sharedSpaces.firstIndex(where: { $0.id == id }) else { return }
+        sharedSpaces.remove(at: index)
+        if activeSharedSpaceID == id, let fallback = sharedSpaces.first {
+            activeSharedSpaceID = fallback.id
+        }
+        persist()
+    }
+
     var suggestionVoteBoard: SuggestionVoteBoard {
         SuggestionVoteBoard(
             votes: (sharedSpace.suggestionVotes ?? []).filter { $0.isRemoved != true },
@@ -83,12 +155,13 @@ extension AppModel {
         )
     }
 
-    /// Ranked titles for the full-screen swipe deck and Apple TV library grid.
+    /// Ranked titles for the Discovery Wall and full-screen swipe deck.
     func rankedPicks(
         for audience: WatchingAudience,
         filter: PicksFilterState,
         excludeVoted: Bool,
-        searchText: String = ""
+        searchText: String = "",
+        restrictToSelectedProviders: Bool = true
     ) -> [MediaTitle] {
         let board = voteBoard(for: audience)
         var seenIDs: Set<MediaTitle.ID> = []
@@ -110,7 +183,7 @@ extension AppModel {
             return true
         }
 
-        let candidates = selectedProviderIDs.isEmpty
+        let candidates = (!restrictToSelectedProviders || selectedProviderIDs.isEmpty)
             ? base
             : base.filter(isAvailableOnSelectedProviders)
         if !query.isEmpty { return candidates }
@@ -198,23 +271,61 @@ extension AppModel {
         syncSharedStateSoon()
     }
 
-    /// Drops a title with a short human pitch into the partner / close circle feed.
+    /// Drops a title with a short human pitch into the active watch group's feed.
     func dropToCircle(_ title: MediaTitle, note: String, at date: Date = .now) {
+        dropToGroup(title, groupID: sharedSpace.id, note: note, at: date)
+    }
+
+    /// Drops a title with a short human pitch into a specific watch group's feed and syncs it.
+    func dropToGroup(
+        _ title: MediaTitle,
+        groupID: SharedSpace.ID,
+        note: String,
+        at date: Date = .now
+    ) {
+        guard let index = sharedSpaces.firstIndex(where: { $0.id == groupID }) else { return }
         let trimmed = note.trimmingCharacters(in: .whitespacesAndNewlines)
-        let sender = currentMember
+        let sender = sharedSpaces[index].members.first(where: \.isCurrentUser) ?? currentMember
         let drop = CircleDrop(
             id: UUID().uuidString,
             titleID: title.id,
-            senderID: currentMemberID,
+            senderID: sharedSpaces[index].resolvedCurrentMemberID,
             senderName: sender.name,
             senderInitials: AppAccessibility.displayedInitials(sender.initials),
             note: trimmed.isEmpty ? "Watch this tonight?" : trimmed,
             createdAt: date
         )
-        var drops = sharedSpace.circleDrops ?? []
+        var drops = sharedSpaces[index].circleDrops ?? []
         drops.insert(drop, at: 0)
-        sharedSpace.circleDrops = drops
-        castSuggestionVote(.like, for: title, at: date)
+        sharedSpaces[index].circleDrops = drops
+
+        var metadata = sharedSpaces[index].titleMetadata ?? []
+        if let existingMetaIndex = metadata.firstIndex(where: { $0.id == title.id }) {
+            metadata[existingMetaIndex] = title
+        } else {
+            metadata.append(title)
+        }
+        sharedSpaces[index].titleMetadata = metadata
+
+        let memberID = sharedSpaces[index].resolvedCurrentMemberID
+        var votes = sharedSpaces[index].suggestionVotes ?? []
+        let prior = votes.first { $0.titleID == title.id && $0.memberID == memberID }
+        votes.removeAll { $0.titleID == title.id && $0.memberID == memberID }
+        votes.append(
+            SharedSuggestionVote(
+                titleID: title.id,
+                memberID: memberID,
+                choice: .like,
+                votedAt: max(date, prior?.votedAt.addingTimeInterval(1) ?? date)
+            )
+        )
+        sharedSpaces[index].suggestionVotes = votes
+
+        if groupID == sharedSpace.id {
+            prepareSharedTitleMetadataForSync()
+        }
+        persist()
+        syncSharedStateSoon(for: groupID)
     }
 
     /// Promotes a matched title into Up Next / Watchlist so the user can start watching immediately.

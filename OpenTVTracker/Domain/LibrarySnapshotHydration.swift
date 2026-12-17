@@ -46,6 +46,8 @@ struct LibrarySnapshot: Codable, Hashable, Sendable {
     var hasCompletedFirstRun: Bool?
     var soloVotes: [SharedSuggestionVote]?
     var lists: [MediaList]?
+    var additionalSharedSpaces: [SharedSpace]?
+    var activeSharedSpaceID: SharedSpace.ID?
 
     init(
         titles: [MediaTitle],
@@ -62,6 +64,8 @@ struct LibrarySnapshot: Codable, Hashable, Sendable {
         hasCompletedFirstRun: Bool? = nil,
         soloVotes: [SharedSuggestionVote]? = nil,
         lists: [MediaList] = [],
+        additionalSharedSpaces: [SharedSpace]? = nil,
+        activeSharedSpaceID: SharedSpace.ID? = nil,
         schemaVersion: Int = 7
     ) {
         self.schemaVersion = schemaVersion
@@ -79,6 +83,8 @@ struct LibrarySnapshot: Codable, Hashable, Sendable {
         self.hasCompletedFirstRun = hasCompletedFirstRun
         self.soloVotes = soloVotes
         self.lists = lists
+        self.additionalSharedSpaces = additionalSharedSpaces
+        self.activeSharedSpaceID = activeSharedSpaceID
     }
 }
 extension LibrarySnapshot {
@@ -123,6 +129,8 @@ enum LibrarySnapshotHydration {
         var lists: [MediaList]
         var diaryEntries: [ViewingDiaryEntry]
         var sharedSpace: SharedSpace
+        var sharedSpaces: [SharedSpace]
+        var activeSharedSpaceID: SharedSpace.ID
     }
 
     static let defaultProviderIDs: Set<StreamingProvider.ID> = [
@@ -135,7 +143,13 @@ enum LibrarySnapshotHydration {
         from snapshot: LibrarySnapshot,
         defaultFirstRunCompleted: Bool
     ) -> Preferences {
-        Preferences(
+        var seenSpaceIDs: Set<SharedSpace.ID> = []
+        let allSpaces = ([snapshot.sharedSpace] + (snapshot.additionalSharedSpaces ?? []))
+            .filter { seenSpaceIDs.insert($0.id).inserted }
+        let resolvedActiveID = snapshot.activeSharedSpaceID
+            .flatMap { id in allSpaces.contains(where: { $0.id == id }) ? id : nil }
+            ?? snapshot.sharedSpace.id
+        return Preferences(
             selectedProviderIDs: snapshot.selectedProviderIDs ?? defaultProviderIDs,
             allowsAIReranking: snapshot.allowsAIReranking ?? false,
             streamingRegionOverride: snapshot.streamingRegionCode.flatMap(StreamingRegion.init(code:)),
@@ -147,7 +161,9 @@ enum LibrarySnapshotHydration {
             soloVotes: snapshot.soloVotes ?? [],
             lists: snapshot.lists ?? [],
             diaryEntries: ViewingDiaryMigration.resolvedEntries(from: snapshot),
-            sharedSpace: snapshot.sharedSpace
+            sharedSpace: snapshot.sharedSpace,
+            sharedSpaces: allSpaces,
+            activeSharedSpaceID: resolvedActiveID
         )
     }
 }
