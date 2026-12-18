@@ -41,7 +41,7 @@ The four tabs are **Chat** (the front door: three daily suggestions you and your
 
 ## Development
 
-The Xcode project is generated from `project.yml` using the repository-pinned XcodeGen 2.46.0 entrypoint. The app targets iPhone and iPad (`TARGETED_DEVICE_FAMILY: 1,2`) on iOS 26+.
+The Xcode project is generated from `project.yml` using the repository-pinned XcodeGen 2.49.1 entrypoint. The app targets iPhone and iPad (`TARGETED_DEVICE_FAMILY: 1,2`) on iOS 26+.
 
 ```sh
 .github/scripts/generate-ios-project.sh generate

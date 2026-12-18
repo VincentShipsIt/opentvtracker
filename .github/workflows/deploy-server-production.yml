@@ -29,9 +29,9 @@ jobs:
       INSTANCE_ID: i-00e74422e719396c3
       IMAGE_NAME: api-opentvtracker-dev
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: aws-actions/configure-aws-credentials@v4
+      - uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: arn:aws:iam::948918267147:role/relaypress-github-production-deploy
           aws-region: us-west-1

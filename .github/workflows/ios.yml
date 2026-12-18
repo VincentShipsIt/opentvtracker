@@ -15,12 +15,12 @@ jobs:
     name: build-and-test
     permissions:
       contents: read
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - name: Select Xcode
-        run: sudo xcode-select -s /Applications/Xcode_26.4.1.app
+        run: sudo xcode-select -s /Applications/Xcode_27.2.app
       - name: Show toolchain
         run: xcodebuild -version
       - name: Verify reproducible Xcode project
@@ -47,7 +47,7 @@ jobs:
             xcrun simctl list runtimes -j | jq -r --arg device "$device_type" '
               [.runtimes[]
                 | select(.isAvailable and .platform == "iOS")
-                | select(.version | startswith("26."))
+                | select(.version | startswith("27."))
                 | select(any(.supportedDeviceTypes[]?; .identifier == $device))]
               | sort_by(.version | split(".") | map(tonumber))
               | last | .identifier // empty'
@@ -55,12 +55,12 @@ jobs:
 
           runtime="$(select_runtime)"
           if [[ -z "$runtime" ]]; then
-            xcodebuild -downloadPlatform iOS -buildVersion 26.4
+            xcodebuild -downloadPlatform iOS -buildVersion 27.2
             runtime="$(select_runtime)"
           fi
           if [[ -z "$runtime" ]]; then
             xcrun simctl list runtimes
-            echo "::error::No compatible iOS 26 runtime for iPhone 17 Pro."
+            echo "::error::No compatible iOS 27 runtime for iPhone 17 Pro."
             exit 1
           fi
 
@@ -82,7 +82,7 @@ jobs:
           CODE_SIGNING_ALLOWED=NO
       - name: Upload failed test diagnostics
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: opentvtracker-test-diagnostics-${{ github.run_attempt }}
           path: ${{ runner.temp }}/OpenTVTrackerTests.xcresult

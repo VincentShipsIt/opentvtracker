@@ -24,7 +24,7 @@ pass() {
 }
 
 run_script() {
-  local version="${1:-0.65.0}"
+  local version="${1:-0.65.1}"
   local exit_status="${2:-0}"
   : > "$TMP/invocations"
   set +e
@@ -46,7 +46,7 @@ cat > "$FAKE_SWIFTLINT" <<'EOF'
 set -Eeuo pipefail
 case "${1:-}" in
   version)
-    printf '%s\n' "${MOCK_SWIFTLINT_VERSION:-0.65.0}"
+    printf '%s\n' "${MOCK_SWIFTLINT_VERSION:-0.65.1}"
     ;;
   lint)
     printf '%s\n' "$*" >> "${MOCK_SWIFTLINT_LOG:?}"
@@ -72,13 +72,13 @@ fi
 run_script "0.64.0"
 if (( run_status == 0 )); then
   fail "rejects a different SwiftLint version unexpectedly succeeded"
-elif [[ "$run_output" != *"Expected SwiftLint 0.65.0"* ]]; then
+elif [[ "$run_output" != *"Expected SwiftLint 0.65.1"* ]]; then
   fail "rejects a different SwiftLint version omitted the version diagnostic: $run_output"
 else
   pass "rejects a different SwiftLint version"
 fi
 
-run_script "0.65.0" 7
+run_script "0.65.1" 7
 if [[ "$run_status" != "7" ]]; then
   fail "propagates SwiftLint violations expected 7, got $run_status: $run_output"
 else

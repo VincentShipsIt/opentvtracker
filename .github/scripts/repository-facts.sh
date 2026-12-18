@@ -11,7 +11,7 @@ readonly PACKAGE_LOCK="$ROOT/OpenTVTracker.xcodeproj/project.xcworkspace/xcshare
 readonly REQUIRED_CHECKS_SCRIPT="$ROOT/.github/scripts/required-checks.sh"
 readonly IOS_WORKFLOW="$ROOT/.github/workflows/ios.yml"
 readonly SWIFTLINT_SCRIPT="$ROOT/.github/scripts/run-swiftlint.sh"
-readonly APPROVED_SWIFTLINT_ARCHIVE_SHA256="d6cb0aa7a2f5f1ef306fc9e37bcb54dc9a26facc8f7784ac0c3dd3eccf5c6ba6"
+readonly APPROVED_SWIFTLINT_ARCHIVE_SHA256="c1e429b0599cf1b516f369a2d9ec04eaf0e436f3c12b637df8851fa52ff694d0"
 readonly README="$ROOT/README.md"
 readonly CONTRIBUTING="$ROOT/CONTRIBUTING.md"
 readonly ROADMAP="$ROOT/docs/ROADMAP.md"
@@ -236,15 +236,15 @@ validate_swiftlint_contract() {
 
   version="$(shell_readonly_scalar "$SWIFTLINT_SCRIPT" SWIFTLINT_VERSION "SwiftLint CI gate")"
   archive_sha="$(shell_readonly_scalar "$SWIFTLINT_SCRIPT" SWIFTLINT_ARCHIVE_SHA256 "SwiftLint CI gate")"
-  [[ "$version" == "0.65.0" ]] \
+  [[ "$version" == "0.65.1" ]] \
     || fact_error "SwiftLint CI gate" "$SWIFTLINT_SCRIPT" \
-      "SwiftLint must remain pinned to 0.65.0; found $version."
+      "SwiftLint must remain pinned to 0.65.1; found $version."
   [[ "$archive_sha" =~ ^[0-9a-f]{64}$ ]] \
     || fact_error "SwiftLint CI gate" "$SWIFTLINT_SCRIPT" \
       "SWIFTLINT_ARCHIVE_SHA256 must be a full lowercase SHA-256 digest."
   [[ "$archive_sha" == "$APPROVED_SWIFTLINT_ARCHIVE_SHA256" ]] \
     || fact_error "SwiftLint CI gate" "$SWIFTLINT_SCRIPT" \
-      "SwiftLint 0.65.0 archive checksum must match the approved release digest."
+      "SwiftLint 0.65.1 archive checksum must match the approved release digest."
   require_literal "SwiftLint CI gate" "$SWIFTLINT_SCRIPT" \
     'https://github.com/realm/SwiftLint/releases/download/${SWIFTLINT_VERSION}/portable_swiftlint.zip'
 
