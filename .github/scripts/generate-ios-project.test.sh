@@ -30,7 +30,7 @@ write_fake_xcodegen() {
 set -Eeuo pipefail
 case "${1:-}" in
   --version)
-    printf 'Version: %s\n' "${MOCK_XCODEGEN_VERSION:-2.46.0}"
+    printf 'Version: %s\n' "${MOCK_XCODEGEN_VERSION:-2.49.1}"
     ;;
   generate)
     printf '%s\n' "$*" >> "${MOCK_XCODEGEN_LOG:-/dev/null}"
@@ -47,7 +47,7 @@ EOF
 set -Eeuo pipefail
 case "${1:-}" in
   --version)
-    printf 'Version: 2.46.0\n'
+    printf 'Version: 2.49.1\n'
     ;;
   generate)
     count="$(cat "${MOCK_GENERATION_COUNT:?}")"
@@ -95,7 +95,7 @@ run_script() {
   local fixture="$1"
   local command="$2"
   local binary="${3:-$NOOP_XCODEGEN}"
-  local version="${4:-2.46.0}"
+  local version="${4:-2.49.1}"
   local log="${5:-$TMP/xcodegen.log}"
   local pbxproj="${6:-$fixture/OpenTVTracker.xcodeproj/project.pbxproj}"
   local count_file="${7:-$TMP/generation-count}"
@@ -136,7 +136,7 @@ expect_failure() {
   local expected="$3"
   local command="${4:-validate}"
   local binary="${5:-$NOOP_XCODEGEN}"
-  local version="${6:-2.46.0}"
+  local version="${6:-2.49.1}"
   run_script "$fixture" "$command" "$binary" "$version"
   if (( run_status == 0 )); then
     fail "$label unexpectedly succeeded"
@@ -175,8 +175,8 @@ fixture="$(make_fixture valid-contract)"
 expect_success "accepts the exact project, entitlement, and lock contract" "$fixture"
 
 fixture="$(make_fixture ranged-package)"
-perl -0pi -e 's/exactVersion: 0\.9\.20/from: 0.9.20/' "$fixture/project.yml"
-expect_failure "rejects a ranged package requirement" "$fixture" "exactVersion: 0.9.20"
+perl -0pi -e 's/exactVersion: 0\.9\.21/from: 0.9.21/' "$fixture/project.yml"
+expect_failure "rejects a ranged package requirement" "$fixture" "exactVersion: 0.9.21"
 
 fixture="$(make_fixture project-system-capabilities)"
 printf '\n# SystemCapabilities\n' >> "$fixture/project.yml"
@@ -207,7 +207,7 @@ rewrite_lock "$fixture" '.pins[0].location = "https://attacker.invalid/ZIPFounda
 expect_failure "rejects a noncanonical package location" "$fixture" "must contain only ZIPFoundation"
 
 fixture="$(make_fixture wrong-version)"
-rewrite_lock "$fixture" '.pins[0].state.version = "0.9.21"'
+rewrite_lock "$fixture" '.pins[0].state.version = "99.0.0"'
 expect_failure "rejects a different package version" "$fixture" "must contain only ZIPFoundation"
 
 fixture="$(make_fixture wrong-revision)"
@@ -239,7 +239,7 @@ perl -0pi -e 's/APP_ATTEST_ENVIRONMENT: production/APP_ATTEST_ENVIRONMENT: stagi
 expect_failure "rejects missing production capability build settings" "$fixture" "production App Attest environment"
 
 fixture="$(make_fixture wrong-xcodegen-version)"
-expect_failure "rejects a different XcodeGen version" "$fixture" "Expected XcodeGen 2.46.0" generate "$NOOP_XCODEGEN" "2.45.4"
+expect_failure "rejects a different XcodeGen version" "$fixture" "Expected XcodeGen 2.49.1" generate "$NOOP_XCODEGEN" "2.45.4"
 
 fixture="$(make_fixture production-generator-override)"
 set +e
@@ -260,7 +260,7 @@ fi
 
 fixture="$(make_fixture pinned-generator-arguments)"
 generator_log="$TMP/pinned-generator.log"
-run_script "$fixture" generate "$NOOP_XCODEGEN" "2.46.0" "$generator_log"
+run_script "$fixture" generate "$NOOP_XCODEGEN" "2.49.1" "$generator_log"
 if (( run_status != 0 )); then
   fail "invokes the pinned generator returned $run_status: $run_output"
 elif ! grep -Fq -- '--no-env' "$generator_log" \
@@ -276,7 +276,7 @@ fi
 fixture="$(make_fixture clean-check)"
 initialize_fixture_git "$fixture"
 clean_log="$TMP/clean-check.log"
-run_script "$fixture" check "$NOOP_XCODEGEN" "2.46.0" "$clean_log"
+run_script "$fixture" check "$NOOP_XCODEGEN" "2.49.1" "$clean_log"
 if (( run_status != 0 )); then
   fail "accepts two byte-identical clean generations returned $run_status: $run_output"
 elif [[ "$(grep -c '^generate ' "$clean_log")" != "2" ]]; then
@@ -294,7 +294,7 @@ fixture="$(make_fixture nondeterministic-generation)"
 initialize_fixture_git "$fixture"
 count_file="$TMP/nondeterministic-count"
 printf '0' > "$count_file"
-run_script "$fixture" check "$NONDETERMINISTIC_XCODEGEN" "2.46.0" \
+run_script "$fixture" check "$NONDETERMINISTIC_XCODEGEN" "2.49.1" \
   "$TMP/nondeterministic.log" \
   "$fixture/OpenTVTracker.xcodeproj/project.pbxproj" \
   "$count_file"

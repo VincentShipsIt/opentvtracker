@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-readonly XCODEGEN_VERSION="2.46.0"
-readonly XCODEGEN_ARCHIVE_SHA256="4d9e34b62172d645eed6457cac13fc222569974098ef4ee9c3368bedf0196806"
+readonly XCODEGEN_VERSION="2.49.1"
+readonly XCODEGEN_ARCHIVE_SHA256="85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b"
 readonly XCODEGEN_ARCHIVE_URL="https://github.com/yonaskolb/XcodeGen/releases/download/${XCODEGEN_VERSION}/xcodegen.zip"
-readonly ZIPFOUNDATION_VERSION="0.9.20"
-readonly ZIPFOUNDATION_REVISION="22787ffb59de99e5dc1fbfe80b19c97a904ad48d"
+readonly ZIPFOUNDATION_VERSION="0.9.21"
+readonly ZIPFOUNDATION_REVISION="e7048f0569f0ba37df26f8357f560b9d25e9a284"
 readonly ZIPFOUNDATION_URL="https://github.com/weichsel/ZIPFoundation"
 
 ROOT="${OPENTV_PROJECT_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"

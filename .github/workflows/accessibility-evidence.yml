@@ -13,21 +13,21 @@ concurrency:
 jobs:
   evidence-matrix:
     name: evidence-${{ matrix.device_class }}
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         device_class: [small-iphone, ipad]
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Define evidence paths
         shell: bash
         run: echo "RESULT_BUNDLE_PATH=$RUNNER_TEMP/AccessibilityEvidence-${{ matrix.device_class }}.xcresult" >> "$GITHUB_ENV"
 
       - name: Select Xcode with an installed iOS runtime
-        run: sudo xcode-select -s /Applications/Xcode_26.4.1.app
+        run: sudo xcode-select -s /Applications/Xcode_27.2.app
 
       - name: Verify reproducible Xcode project
         run: .github/scripts/generate-ios-project.sh check
@@ -199,7 +199,7 @@ jobs:
 
       - name: Upload accessibility evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: opentvtracker-accessibility-evidence-${{ matrix.device_class }}-${{ github.run_attempt }}
           path: ${{ env.RESULT_BUNDLE_PATH }}

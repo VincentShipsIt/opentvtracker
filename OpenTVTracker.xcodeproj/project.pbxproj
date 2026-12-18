@@ -1074,7 +1074,7 @@
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = YES;
-				LastUpgradeCheck = 1430;
+				LastUpgradeCheck = 1600;
 				TargetAttributes = {
 					3420C46A6AD54978944C2D04 = {
 						DevelopmentTeam = C76R5DRH64;
@@ -1756,7 +1756,7 @@
 			repositoryURL = "https://github.com/weichsel/ZIPFoundation";
 			requirement = {
 				kind = exactVersion;
-				version = 0.9.20;
+				version = 0.9.21;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */

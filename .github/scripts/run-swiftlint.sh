@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-readonly SWIFTLINT_VERSION="0.65.0"
-readonly SWIFTLINT_ARCHIVE_SHA256="d6cb0aa7a2f5f1ef306fc9e37bcb54dc9a26facc8f7784ac0c3dd3eccf5c6ba6"
+readonly SWIFTLINT_VERSION="0.65.1"
+readonly SWIFTLINT_ARCHIVE_SHA256="c1e429b0599cf1b516f369a2d9ec04eaf0e436f3c12b637df8851fa52ff694d0"
 readonly SWIFTLINT_ARCHIVE_URL="https://github.com/realm/SwiftLint/releases/download/${SWIFTLINT_VERSION}/portable_swiftlint.zip"
 
 ROOT="${OPENTV_SWIFTLINT_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"

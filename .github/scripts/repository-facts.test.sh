@@ -161,7 +161,7 @@ printf '\nThere is no SwiftLint job.\n' >> "$fixture/CONTRIBUTING.md"
 expect_failure "rejects a stale contributing SwiftLint claim" "$fixture" "CONTRIBUTING.md" "SwiftLint CI gate"
 
 fixture="$(make_fixture wrong-swiftlint-version)"
-perl -0pi -e 's/readonly SWIFTLINT_VERSION="0\.65\.0"/readonly SWIFTLINT_VERSION="0.64.0"/' \
+perl -0pi -e 's/readonly SWIFTLINT_VERSION="0\.65\.1"/readonly SWIFTLINT_VERSION="0.64.0"/' \
   "$fixture/.github/scripts/run-swiftlint.sh"
 expect_failure "rejects a different SwiftLint version" "$fixture" ".github/scripts/run-swiftlint.sh" "SwiftLint CI gate"
 
@@ -209,8 +209,8 @@ printf '\n# duplicate fixture\nCURRENT_PROJECT_VERSION: 11\n' >> "$fixture/proje
 expect_failure "rejects duplicate build owners" "$fixture" "project.yml" "build number"
 
 fixture="$(make_fixture misplaced-package-owner)"
-perl -0pi -e 's/exactVersion: 0\.9\.20/from: 0.9.20/' "$fixture/project.yml"
-perl -0pi -e 's/packages:\n/packages:\n  OtherPackage:\n    url: https:\/\/example.invalid\/other-package\n    exactVersion: 0.9.20\n/' \
+perl -0pi -e 's/exactVersion: 0\.9\.21/from: 0.9.21/' "$fixture/project.yml"
+perl -0pi -e 's/packages:\n/packages:\n  OtherPackage:\n    url: https:\/\/example.invalid\/other-package\n    exactVersion: 0.9.21\n/' \
   "$fixture/project.yml"
 expect_failure "rejects exactVersion owned by another package" "$fixture" "project.yml" "ZIPFoundation exact version"
 
