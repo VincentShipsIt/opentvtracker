@@ -159,7 +159,7 @@ struct TrailerPlayerView: View {
     }
 }
 
-private struct InlineTrailerWebView: UIViewRepresentable {
+struct InlineTrailerWebView: UIViewRepresentable {
     let url: URL
     let onStateChange: (TrailerPlaybackState) -> Void
 
@@ -173,11 +173,21 @@ private struct InlineTrailerWebView: UIViewRepresentable {
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = context.coordinator
         webView.allowsBackForwardNavigationGestures = false
-        webView.load(URLRequest(url: url, timeoutInterval: 12))
+        webView.load(Self.request(for: url))
         return webView
     }
 
     func updateUIView(_: WKWebView, context _: Context) {}
+
+    /// YouTube rejects embeds with error 153 unless the app identifies itself
+    /// with its bundle ID as the referrer. Web views send no referrer by default.
+    static func request(for url: URL, bundleIdentifier: String? = Bundle.main.bundleIdentifier) -> URLRequest {
+        var request = URLRequest(url: url, timeoutInterval: 12)
+        if let bundleIdentifier {
+            request.setValue("https://\(bundleIdentifier.lowercased())", forHTTPHeaderField: "Referer")
+        }
+        return request
+    }
 
     final class Coordinator: NSObject, WKNavigationDelegate {
         private let onStateChange: (TrailerPlaybackState) -> Void
@@ -207,7 +217,7 @@ private struct InlineTrailerWebView: UIViewRepresentable {
         func webView(
             _: WKWebView,
             decidePolicyFor navigationAction: WKNavigationAction,
-            decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
+            decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void
         ) {
             guard navigationAction.targetFrame?.isMainFrame != false else {
                 decisionHandler(.allow)
