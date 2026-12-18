@@ -360,6 +360,12 @@ extension AccessibilityEvidenceUITestCase {
                target?.identifier == "assistant.find-picks" {
                 return false
             }
+            // iOS 27.2 exposes an empty toolbar host that spans the whole screen.
+            // Without controls it covers nothing, so it is not interactive chrome.
+            if chromeElement.elementType == .toolbar,
+               !chromeElement.buttons.firstMatch.exists {
+                return false
+            }
             if chromeElement.isHittable { return true }
             guard chromeElement.elementType == .navigationBar
                 || chromeElement.elementType == .tabBar
