@@ -17,6 +17,9 @@ final class TodayAccessibilityUITests: XCTestCase {
         tabBar.buttons["Up Next"].tap()
         assertExists(app.buttons["home.up-next-title"])
         assertExists(app.buttons["upnext.settings"])
+        assertExists(app.buttons["space-mode-toggle"])
+        assertExists(app.buttons["home.upcoming-calendar"])
+        assertExists(app.buttons["upnext.library"])
     }
 
     func testPicksSwitchesBetweenSwipeAndLibraryGridAtDefaultDynamicType() {
