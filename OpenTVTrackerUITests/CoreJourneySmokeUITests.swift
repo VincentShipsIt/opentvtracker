@@ -52,7 +52,6 @@ final class CoreJourneySmokeUITests: XCTestCase {
     func testSearchOpensDetailsAndInAppTrailerFallback() {
         launchCoreJourneys()
         app.tabBars.buttons["Picks"].tap()
-        app.buttons["picks.layout-toggle"].tap()
 
         let searchField = app.textFields["picks.grid-search"]
         assertExists(searchField)
@@ -83,13 +82,12 @@ final class CoreJourneySmokeUITests: XCTestCase {
     func testPicksGridBrowsesCatalogWithoutSearching() {
         launchCoreJourneys()
         app.tabBars.buttons["Picks"].tap()
-        app.buttons["picks.layout-toggle"].tap()
 
         let grid = app.descendants(matching: .any)["picks.library-grid"]
         assertExists(grid)
     }
 
-    func testAudienceMenuSwitchesBetweenUsCircleAndSolo() {
+    func testAudienceMenuSwitchesBetweenGroupAndSolo() {
         launchCoreJourneys()
         app.tabBars.buttons["Picks"].tap()
 
@@ -100,8 +98,8 @@ final class CoreJourneySmokeUITests: XCTestCase {
         XCTAssertTrue(toggle.label.contains("Solo"))
 
         toggle.tap()
-        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Us")).firstMatch.tap()
-        XCTAssertTrue(toggle.label.contains("Us"))
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Test couch")).firstMatch.tap()
+        XCTAssertTrue(toggle.label.contains("Test couch"))
     }
 
     func launchCoreJourneys() {

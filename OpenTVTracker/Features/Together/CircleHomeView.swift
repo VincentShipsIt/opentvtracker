@@ -8,6 +8,7 @@ struct CircleHomeView: View {
 
     @State private var path = NavigationPath()
     @State private var showsInvite = false
+    @State private var showsNewGroup = false
 
     private var matchedTitles: [MediaTitle] {
         model.suggestionVoteBoard.matchedTitleIDs.compactMap(model.mediaTitle(withID:))
@@ -21,6 +22,18 @@ struct CircleHomeView: View {
         NavigationStack(path: $path) {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 26) {
+                    WatchGroupsStripView(
+                        groups: model.watchGroups,
+                        activeGroupID: model.activeSharedSpaceID,
+                        onSelect: { group in
+                            model.selectWatchGroup(group.id)
+                            if audience == .solo {
+                                audience = group.members.count > 2 ? .circle : .couple
+                            }
+                        },
+                        onCreateTapped: { showsNewGroup = true }
+                    )
+
                     if model.togetherConnectionPhase != .connected {
                         inviteBanner
                     }
@@ -75,6 +88,12 @@ struct CircleHomeView: View {
                     space: model.sharedSpace,
                     sharingService: sharingService
                 )
+            }
+            .sheet(isPresented: $showsNewGroup) {
+                CreateWatchGroupSheet { newGroup in
+                    model.selectWatchGroup(newGroup.id)
+                    if audience == .solo { audience = .circle }
+                }
             }
         }
     }
@@ -217,5 +236,61 @@ struct CircleHomeView: View {
             return "\(provider.name) · \(title.runtimeMinutes)m"
         }
         return "\(title.runtimeMinutes)m"
+    }
+}
+
+private struct WatchGroupsStripView: View {
+    let groups: [SharedSpace]
+    let activeGroupID: SharedSpace.ID
+    let onSelect: (SharedSpace) -> Void
+    let onCreateTapped: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("Your Groups")
+                    .font(.title3.weight(.bold))
+                    .foregroundStyle(.white)
+                Spacer()
+                Button(action: onCreateTapped) {
+                    Label("New", systemImage: "plus")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.black)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(.white, in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("circle.new-group")
+            }
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(groups) { group in
+                        let isActive = activeGroupID == group.id
+                        Button {
+                            onSelect(group)
+                        } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: group.members.count > 2 ? "person.3.fill" : "person.2.fill")
+                                    .font(.caption2.weight(.semibold))
+                                Text(group.name)
+                                    .font(.subheadline.weight(.semibold))
+                                    .lineLimit(1)
+                            }
+                            .foregroundStyle(isActive ? .black : .white)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 9)
+                            .background(
+                                isActive ? Color.white : Color.white.opacity(0.1),
+                                in: Capsule()
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("circle.group-pill.\(group.id)")
+                    }
+                }
+            }
+        }
     }
 }

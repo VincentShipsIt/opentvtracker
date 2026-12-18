@@ -82,7 +82,7 @@ struct MediaDetailView: View {
         }
         .sheet(isPresented: $showsCircleDropSheet) {
             if let title {
-                CircleDropEditorView(title: title)
+                RecommendToGroupSheet(title: title)
             }
         }
         .navigationDestination(isPresented: $presentsMoreLikeThis) {

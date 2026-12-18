@@ -44,11 +44,14 @@ extension View {
 }
 
 struct OpenTVMark: View {
+    var winking = false
+
     var body: some View {
-        Image("OpenTVMark")
+        Image(winking ? "OpenTVWink" : "OpenTVMark")
             .resizable()
             .scaledToFit()
             .frame(width: 64, height: 64)
+            .clipShape(.rect(cornerRadius: 15, style: .continuous))
             .accessibilityHidden(true)
     }
 }

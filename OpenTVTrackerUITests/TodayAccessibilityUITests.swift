@@ -17,16 +17,19 @@ final class TodayAccessibilityUITests: XCTestCase {
         tabBar.buttons["Up Next"].tap()
         assertExists(app.buttons["home.up-next-title"])
         assertExists(app.buttons["upnext.settings"])
+        assertExists(app.buttons["space-mode-toggle"])
+        assertExists(app.buttons["home.upcoming-calendar"])
+        assertExists(app.buttons["upnext.library"])
     }
 
     func testPicksSwitchesBetweenSwipeAndLibraryGridAtDefaultDynamicType() {
         launchAtDefaultDynamicType()
 
+        assertExists(app.descendants(matching: .any)["picks.library-grid"])
         let layoutToggle = app.buttons["picks.layout-toggle"]
         assertExists(layoutToggle)
         layoutToggle.tap()
-
-        assertExists(app.descendants(matching: .any)["picks.library-grid"])
+        assertExists(app.buttons["picks.pass"])
     }
 
     private func launchAtAX5() {

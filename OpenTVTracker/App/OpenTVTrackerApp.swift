@@ -9,16 +9,44 @@ struct PartnerShareLocation: Equatable, Sendable {
 }
 
 final class OpenTVAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    lazy var model = AppModel()
+
     func application(
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
         UNUserNotificationCenter.current().delegate = self
+        // Register for APNs so CloudKit CKSyncEngine database subscriptions deliver
+        // silent pushes when a group member sends a show recommendation or votes.
+        #if !targetEnvironment(simulator)
+        application.registerForRemoteNotifications()
+        #endif
         // A shake is the space switch, and UIKit's own shake-to-undo would otherwise eat
         // the same gesture behind a system alert. Nothing in the app edits text outside a
         // field that manages its own undo, so there is nothing to give up here.
         application.applicationSupportsShakeToEdit = false
         return true
+    }
+
+    func application(
+        _ application: UIApplication,
+        didReceiveRemoteNotification userInfo: [AnyHashable: Any],
+        fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void
+    ) {
+        guard CKNotification(fromRemoteNotificationDictionary: userInfo) != nil else {
+            completionHandler(.noData)
+            return
+        }
+        Task {
+            await CloudKitSyncCoordinator.shared.start()
+            guard await model.restoreLibraryIfNeeded() else {
+                completionHandler(.noData)
+                return
+            }
+            await model.applyLatestCloudSharedState()
+            await model.flushPendingPersistence()
+            completionHandler(.newData)
+        }
     }
 
     nonisolated func userNotificationCenter(
@@ -104,7 +132,8 @@ final class PartnerShareInbox {
 struct OpenTVTrackerApp: App {
     @UIApplicationDelegateAdaptor(OpenTVAppDelegate.self) private var appDelegate
     @Environment(\.scenePhase) private var scenePhase
-    @State private var model: AppModel
+    private let testModel: AppModel?
+    private var model: AppModel { testModel ?? appDelegate.model }
     private let partnerSharingService: any PartnerSharingProviding
     private let allowsRemoteArtwork: Bool
     private let forcesTrailerPlaybackFailure: Bool
@@ -126,7 +155,7 @@ struct OpenTVTrackerApp: App {
         }
 
         if let uiTestSeed {
-            _model = State(initialValue: AppModel(
+            testModel = AppModel(
                 store: MemoryLibraryStore(),
                 recommendationService: DeterministicRecommendationService(),
                 sharedConversationNotifier: NoopSharedConversationNotifier(),
@@ -135,9 +164,9 @@ struct OpenTVTrackerApp: App {
                 catalogService: LocalCatalogService(titles: uiTestSeed.titles),
                 traktService: UnconfiguredTraktSyncService(),
                 seed: uiTestSeed
-            ))
+            )
         } else {
-            _model = State(initialValue: AppModel())
+            testModel = nil
         }
         partnerSharingService = uiTestSeed != nil
             || processInfo.environment["XCTestConfigurationFilePath"] != nil
@@ -146,7 +175,7 @@ struct OpenTVTrackerApp: App {
         allowsRemoteArtwork = uiTestSeed == nil
         forcesTrailerPlaybackFailure = isCoreJourneyUITest
         #else
-        _model = State(initialValue: AppModel())
+        testModel = nil
         partnerSharingService = CloudKitPartnerSharingService()
         allowsRemoteArtwork = true
         forcesTrailerPlaybackFailure = false
@@ -175,8 +204,10 @@ struct OpenTVTrackerApp: App {
                 .onReceive(NotificationCenter.default.publisher(for: .openTVCloudSharedStateChanged)) { _ in
                     Task { await model.applyLatestCloudSharedState() }
                 }
-                .onReceive(NotificationCenter.default.publisher(for: .openTVCloudShareRequiresInvitation)) { _ in
-                    model.markPartnerReinvitationRequired()
+                .onReceive(NotificationCenter.default.publisher(for: .openTVCloudShareRequiresInvitation)) { event in
+                    if let zoneID = event.object as? CKRecordZone.ID {
+                        model.markPartnerReinvitationRequired(for: zoneID)
+                    }
                 }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .inactive || phase == .background {

@@ -15,20 +15,23 @@ final class ChatFrontDoorUITests: XCTestCase {
     }
 
     func testPicksTabOffersSwipeAndGridToggle() {
+        let grid = app.descendants(matching: .any)["picks.library-grid"]
+        XCTAssertTrue(grid.waitForExistence(timeout: 10), "Expected Discovery Wall grid by default on Picks tab")
+
         let layoutToggle = app.buttons["picks.layout-toggle"]
         XCTAssertTrue(layoutToggle.waitForExistence(timeout: 10), "Expected layout toggle on Picks tab")
         layoutToggle.tap()
-
-        let grid = app.descendants(matching: .any)["picks.library-grid"]
-        XCTAssertTrue(grid.waitForExistence(timeout: 10), "Expected Apple TV library grid after toggling layout")
+        XCTAssertTrue(app.buttons["picks.pass"].waitForExistence(timeout: 10), "Expected Swipe Deck after toggling layout")
     }
 
     func testSwipeUndoSurvivesBrowsingTheGrid() {
+        let toggle = app.buttons["picks.layout-toggle"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 10))
+        toggle.tap()
         let pass = app.buttons["picks.pass"]
         XCTAssertTrue(pass.waitForExistence(timeout: 10))
         let original = pass.label
         pass.tap()
-        let toggle = app.buttons["picks.layout-toggle"]
         toggle.tap()
         XCTAssertTrue(app.textFields["picks.grid-search"].waitForExistence(timeout: 5))
         toggle.tap()
@@ -37,6 +40,24 @@ final class ChatFrontDoorUITests: XCTestCase {
         XCTAssertTrue(undo.isEnabled)
         undo.tap()
         XCTAssertEqual(pass.label, original)
+    }
+
+    func testUndoResetsWhenChangingLocalGroups() {
+        app.buttons["picks.layout-toggle"].tap()
+        app.buttons["picks.pass"].tap()
+        let undo = app.buttons["picks.undo"]
+        let enabled = NSPredicate(format: "enabled == true")
+        let ready = XCTNSPredicateExpectation(predicate: enabled, object: undo)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 5), .completed)
+        app.buttons["space-mode-toggle"].tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'New Watch Group'")).firstMatch.tap()
+        let name = app.textFields["groups.name-field"]
+        name.tap()
+        name.typeText("Friends")
+        app.buttons["groups.create-confirm"].tap()
+        XCTAssertTrue(app.buttons["space-mode-toggle"].label.contains("Friends"))
+        XCTAssertTrue(undo.exists)
+        XCTAssertFalse(undo.isEnabled)
     }
 
     func testUpNextOpensCalendar() {

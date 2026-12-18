@@ -180,9 +180,14 @@ final class SharedSuggestionVotesTests: XCTestCase {
             let title = try XCTUnwrap(model.titles.first)
             model.castSuggestionVote(.like, for: title)
 
-            model.setSharedMembershipState(state)
+            let originalID = model.activeSharedSpaceID
+            let other = model.createWatchGroup(named: "Friends")
+            model.castSuggestionVote(.like, for: title)
+            model.setSharedMembershipState(state, for: originalID)
 
-            XCTAssertNil(model.sharedSpace.suggestionVotes, "\(state) should clear votes")
+            XCTAssertEqual(model.activeSharedSpaceID, other.id)
+            XCTAssertEqual(model.sharedSpace.suggestionVotes?.count, 1)
+            XCTAssertNil(model.watchGroups.first?.suggestionVotes, "\(state) should clear votes")
         }
     }
 

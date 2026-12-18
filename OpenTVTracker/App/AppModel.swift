@@ -25,7 +25,15 @@ final class AppModel {
         didSet { rebuildTitleIndex() }
     }
     var soloVotes: [SharedSuggestionVote] = []
-    var sharedSpace: SharedSpace
+    var sharedSpaces: [SharedSpace]
+    var activeSharedSpaceID: SharedSpace.ID {
+        didSet {
+            guard oldValue != activeSharedSpaceID else { return }
+            recommendationTask?.cancel()
+            recommendationRequestID = UUID()
+            remoteRankedRecommendations = []
+        }
+    }
     var diaryEntries: [ViewingDiaryEntry]
     var lists: [MediaList]
     private(set) var selectedProviderIDs: Set<StreamingProvider.ID>
@@ -43,6 +51,7 @@ final class AppModel {
     private(set) var importResolutionAliases: [String: ImportResolutionAlias]
     private(set) var hasCompletedFirstRun: Bool
     private(set) var hasLoaded = false
+    @ObservationIgnored private var libraryRestore: Task<Bool, Never>?
     var persistenceError: String?
     private(set) var remoteRankedRecommendations: [Recommendation] = []
     var recommendationRequestID = UUID()
@@ -104,7 +113,8 @@ final class AppModel {
             self.catalogService = LocalCatalogService(titles: seed.titles)
         }
         self.seed = seed
-        sharedSpace = seed.sharedSpace
+        sharedSpaces = [seed.sharedSpace] + (seed.additionalSharedSpaces ?? [])
+        activeSharedSpaceID = seed.activeSharedSpaceID ?? seed.sharedSpace.id
         diaryEntries = []
         lists = []
         selectedProviderIDs = LibrarySnapshotHydration.defaultProviderIDs
@@ -150,9 +160,11 @@ final class AppModel {
         return titles.filter { sharedIDs.contains($0.id) }
     }
     var snapshot: LibrarySnapshot {
-        LibrarySnapshot(
+        let primary = sharedSpace
+        let extras = sharedSpaces.filter { $0.id != primary.id }
+        return LibrarySnapshot(
             titles: titles,
-            sharedSpace: sharedSpace,
+            sharedSpace: primary,
             selectedProviderIDs: selectedProviderIDs,
             allowsAIReranking: allowsAIReranking,
             streamingRegionCode: streamingRegionOverride?.code,
@@ -163,7 +175,9 @@ final class AppModel {
             traktSyncState: traktSyncState,
             hasCompletedFirstRun: hasCompletedFirstRun,
             soloVotes: soloVotes.isEmpty ? nil : soloVotes,
-            lists: lists
+            lists: lists,
+            additionalSharedSpaces: extras.isEmpty ? nil : extras,
+            activeSharedSpaceID: nil
         )
     }
 
@@ -184,11 +198,15 @@ final class AppModel {
         return TitleSimilarity.matches(for: source, among: titlesOnSelectedProviders, limit: limit)
     }
 
-    func load() async {
-        guard !hasLoaded else { return }
-        defer { hasLoaded = true }
-        var canReconcileReminders = true
+    // A silent push can arrive before the first scene, or while it is restoring the same library.
+    func restoreLibraryIfNeeded() async -> Bool {
+        if let libraryRestore { return await libraryRestore.value }
+        let task = Task { await restoreLibrary() }
+        libraryRestore = task
+        return await task.value
+    }
 
+    private func restoreLibrary() async -> Bool {
         do {
             if let storedSnapshot = try await store.load() {
                 let snapshot = ImportedLibraryMetadataSanitizer.sanitized(storedSnapshot)
@@ -211,8 +229,15 @@ final class AppModel {
             }
         } catch {
             persistenceError = "Your saved library could not be opened. Your catalog and saved data remain separate."
-            canReconcileReminders = false
+            return false
         }
+        return true
+    }
+
+    func load() async {
+        guard !hasLoaded else { return }
+        defer { hasLoaded = true }
+        let canReconcileReminders = await restoreLibraryIfNeeded()
         if sharedSpace.isCloudSharingEnabled {
             await partnerActivityNotifier.requestAuthorization()
         }
@@ -341,7 +366,8 @@ extension AppModel {
     func applyLibraryState(titles newTitles: [MediaTitle], preferences: LibrarySnapshotHydration.Preferences) {
         titles = LibraryTitleIndex.deduplicated(newTitles)
         soloVotes = preferences.soloVotes
-        sharedSpace = preferences.sharedSpace
+        sharedSpaces = preferences.sharedSpaces.isEmpty ? [preferences.sharedSpace] : preferences.sharedSpaces
+        activeSharedSpaceID = preferences.activeSharedSpaceID
         diaryEntries = preferences.diaryEntries
         lists = preferences.lists
         selectedProviderIDs = preferences.selectedProviderIDs
@@ -357,23 +383,6 @@ extension AppModel {
     /// Non-mutating library index. Does not promote catalog/discovery rows.
     func titleIndex(for id: MediaTitle.ID) -> Int? {
         LibraryTitleIndex.index(of: id, in: titles, cache: titleIndexByID)
-    }
-
-    /// Promotes a catalog or discovery title into the personal library when absent.
-    @discardableResult
-    func ensureTrackableTitleIndex(for id: MediaTitle.ID) -> Int? {
-        if let index = titleIndex(for: id) { return index }
-        guard let catalogTitle = catalogSearchResults.first(where: { $0.id == id })
-            ?? discoveryCatalogTitles.first(where: { $0.id == id })
-        else { return nil }
-        titles.append(catalogTitle)
-        return titleIndex(for: id)
-    }
-
-    /// Legacy name for write paths that intentionally promote into the library.
-    @discardableResult
-    func trackableTitleIndex(for id: MediaTitle.ID) -> Int? {
-        ensureTrackableTitleIndex(for: id)
     }
 
     func rebuildTitleIndex() {

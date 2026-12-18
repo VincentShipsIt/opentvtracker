@@ -332,7 +332,7 @@ struct MemberTasteProfile: Codable, Hashable, Identifiable, Sendable {
 }
 
 struct SharedSpace: Codable, Hashable, Identifiable, Sendable {
-    let id: String
+    var id: String
     var name: String
     var members: [SpaceMember]
     var titleIDs: [MediaTitle.ID]

@@ -36,9 +36,10 @@ struct DiscoveryConversation: Equatable, Sendable {
         titles: [MediaTitle],
         selectedProviderIDs: Set<StreamingProvider.ID>,
         tasteProfiles: [MemberTasteProfile],
+        forGroup: Bool = false,
         limit: Int = 3
     ) -> DiscoveryConversationTurn {
-        let followUp = DiscoveryAssistantEngine.parse(prompt)
+        let followUp = DiscoveryAssistantEngine.parse(forGroup ? "\(prompt) together" : prompt)
         let merged = intent.map { $0.refined(by: followUp) } ?? followUp
         let response = DiscoveryAssistantEngine.respond(
             to: prompt,

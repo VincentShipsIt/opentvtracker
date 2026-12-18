@@ -347,3 +347,22 @@ extension AppModel {
         return refreshedTrackingTitle(result)
     }
 }
+
+extension AppModel {
+    /// Promotes a catalog or discovery title into the personal library when absent.
+    @discardableResult
+    func ensureTrackableTitleIndex(for id: MediaTitle.ID) -> Int? {
+        if let index = titleIndex(for: id) { return index }
+        guard let catalogTitle = catalogSearchResults.first(where: { $0.id == id })
+            ?? discoveryCatalogTitles.first(where: { $0.id == id })
+        else { return nil }
+        titles.append(catalogTitle)
+        return titleIndex(for: id)
+    }
+
+    /// Legacy name for write paths that intentionally promote into the library.
+    @discardableResult
+    func trackableTitleIndex(for id: MediaTitle.ID) -> Int? {
+        ensureTrackableTitleIndex(for: id)
+    }
+}

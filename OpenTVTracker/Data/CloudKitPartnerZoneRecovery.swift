@@ -37,7 +37,7 @@ struct CloudKitPartnerZoneRecovery {
     let database: CKDatabase
     let scope: CloudDatabaseScope
 
-    func recreate(for mutation: CloudSyncMutation) async -> CloudKitPartnerZoneRecoveryResult {
+    func recreate(for mutation: CloudSyncMutation, store: CloudKitSyncStore) async -> CloudKitPartnerZoneRecoveryResult? {
         guard let plan = CloudKitPartnerZoneRecoveryPlan.make(mutation: mutation, scope: scope) else {
             return .failed(CloudKitDiagnostics.record(
                 NSError(domain: "OpenTVCloudSync", code: 1),
@@ -47,7 +47,9 @@ struct CloudKitPartnerZoneRecovery {
             ))
         }
 
+        guard await store.hasPendingMutation(for: mutation.recordID) else { return nil }
         if let diagnostic = await saveZone(plan.zoneID) { return .failed(diagnostic) }
+        guard await store.hasPendingMutation(for: mutation.recordID) else { return nil }
         return await saveShare(root: plan.root, share: plan.share)
     }
 

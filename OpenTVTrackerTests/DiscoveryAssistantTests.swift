@@ -50,6 +50,21 @@ final class DiscoveryAssistantTests: XCTestCase {
         XCTAssertNotEqual(shared.matches.map(\.score), personal.matches.map(\.score))
     }
 
+    func testGroupPromptPreservesUserTextAndMatchesCatalogGenreNames() throws {
+        var title = try XCTUnwrap(LibrarySnapshot.sample.titles.first { $0.id == "severance" })
+        title.genres = ["Sci-Fi & Fantasy"]
+        var conversation = DiscoveryConversation()
+        let turn = conversation.ask(
+            "Mind-bending sci-fi like Severance",
+            titles: [title],
+            selectedProviderIDs: defaultProviderIDs,
+            tasteProfiles: [],
+            forGroup: true
+        )
+        XCTAssertEqual(turn.prompt, "Mind-bending sci-fi like Severance")
+        XCTAssertEqual(turn.response.matches.first?.title.id, title.id)
+    }
+
     func testAssistantReturnsClearEmptyState() {
         let response = DiscoveryAssistantEngine.respond(
             to: "A movie rated above 9.9 under 10 minutes",
@@ -213,5 +228,21 @@ final class DiscoveryAssistantTests: XCTestCase {
         )
 
         XCTAssertEqual(Set(suggestions.map(\.id)).count, suggestions.count)
+    }
+}
+
+extension DiscoveryAssistantTests {
+    @MainActor
+    func testSwipeContextChangesWhenLocalGroupJoinsInPlace() {
+        let model = AppModel(store: MemoryLibraryStore(), seed: .sample)
+        let local = model.swipeContext(for: .couple)
+        model.sharedSpace.cloudZoneName = "primary"
+        model.sharedSpace.cloudOwnerName = "alice"
+        let joined = model.swipeContext(for: .couple)
+        XCTAssertEqual(joined.groupID, local.groupID)
+        XCTAssertNotEqual(joined, local)
+        model.sharedSpace.cloudOwnerName = "bob"
+        XCTAssertNotEqual(model.swipeContext(for: .couple), joined)
+        XCTAssertNotEqual(model.swipeContext(for: .solo), model.swipeContext(for: .couple))
     }
 }

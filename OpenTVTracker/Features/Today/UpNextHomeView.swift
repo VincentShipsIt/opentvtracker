@@ -3,6 +3,7 @@ import SwiftUI
 /// Clean Apple TV Up Next screen: landscape Continue Watching cards + saved watchlist grid + Settings access.
 struct UpNextHomeView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Binding var audience: WatchingAudience
     @Binding var selectedTab: AppTab
 
@@ -30,6 +31,9 @@ struct UpNextHomeView: View {
         NavigationStack(path: $path) {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 24) {
+                    if dynamicTypeSize.isAccessibilitySize {
+                        AudienceMenuButton(audience: $audience)
+                    }
                     continueWatchingSection
 
                     if !watchlistTitles.isEmpty {
@@ -42,12 +46,20 @@ struct UpNextHomeView: View {
             }
             .background(Color.black.ignoresSafeArea())
             .navigationTitle("Up Next")
-            .navigationBarTitleDisplayMode(.inline)
+            .navigationBarTitleDisplayMode(.large)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    AudienceMenuButton(audience: $audience)
+                if !dynamicTypeSize.isAccessibilitySize {
+                    ToolbarItem(placement: .topBarLeading) {
+                        AudienceMenuButton(audience: $audience)
+                    }
+                    .sharedBackgroundVisibility(.hidden)
                 }
-                .sharedBackgroundVisibility(.hidden)
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Settings", systemImage: "gearshape") {
+                        showsSettings = true
+                    }
+                    .accessibilityIdentifier("upnext.settings")
+                }
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     NavigationLink {
                         UpcomingCalendarView()
@@ -60,11 +72,6 @@ struct UpNextHomeView: View {
                         showsFullLibrary = true
                     }
                     .accessibilityIdentifier("upnext.library")
-
-                    Button("Settings", systemImage: "gearshape") {
-                        showsSettings = true
-                    }
-                    .accessibilityIdentifier("upnext.settings")
                 }
             }
             .navigationDestination(for: MediaTitle.self) { title in

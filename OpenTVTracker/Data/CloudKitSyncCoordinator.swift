@@ -61,8 +61,8 @@ actor CloudKitSyncCoordinator {
         await worker(for: scope).cachedPayload(recordID: recordID)
     }
 
-    func purge(scope: CloudDatabaseScope) async {
-        await worker(for: scope).purge()
+    func purge(zoneID: CKRecordZone.ID, scope: CloudDatabaseScope) async {
+        await worker(for: scope).purge(zoneID: zoneID)
     }
 
     private func worker(for scope: CloudDatabaseScope) -> CloudKitSyncWorker {
@@ -76,6 +76,7 @@ private actor CloudKitSyncWorker: CKSyncEngineDelegate {
     private let database: CKDatabase
     private let persistence: CloudKitSyncPersistence
 
+    private var purgedZones: Set<CKRecordZone.ID> = []
     private lazy var engine: CKSyncEngine = {
         let serialization = persistence.loadState()
         var configuration = CKSyncEngine.Configuration(
@@ -123,7 +124,9 @@ private actor CloudKitSyncWorker: CKSyncEngineDelegate {
     }
 
     func enqueue(_ mutation: CloudSyncMutation) async throws {
+        purgedZones.remove(mutation.recordID.zoneID)
         await store.enqueue(mutation)
+        guard !purgedZones.contains(mutation.recordID.zoneID) else { return }
         let change: CKSyncEngine.PendingRecordZoneChange = mutation.payload == nil
             ? .deleteRecord(mutation.recordID)
             : .saveRecord(mutation.recordID)
@@ -135,9 +138,23 @@ private actor CloudKitSyncWorker: CKSyncEngineDelegate {
         await store.cachedPayload(recordID: recordID)
     }
 
-    func purge() async {
-        await engine.cancelOperations()
-        await store.purge()
+    func purge(zoneID: CKRecordZone.ID) async {
+        purgedZones.insert(zoneID)
+        let state = engine.state
+        state.remove(pendingRecordZoneChanges: state.pendingRecordZoneChanges.filter { change in
+            switch change {
+            case .saveRecord(let id), .deleteRecord(let id): id.zoneID == zoneID
+            @unknown default: false
+            }
+        })
+        state.remove(pendingDatabaseChanges: state.pendingDatabaseChanges.filter { change in
+            switch change {
+            case .saveZone(let zone): zone.zoneID == zoneID
+            case .deleteZone(let id): id == zoneID
+            @unknown default: false
+            }
+        })
+        await store.purge(zoneID: zoneID)
     }
 
     func handleEvent(_ event: CKSyncEngine.Event, syncEngine: CKSyncEngine) async {
@@ -177,7 +194,12 @@ private extension CloudKitSyncWorker {
         let pendingChanges = await retryChanges(for: changes.failedRecordSaves)
         await handleFailedDeletes(changes.failedRecordDeletes)
         syncEngine.state.add(pendingDatabaseChanges: pendingChanges.database)
-        syncEngine.state.add(pendingRecordZoneChanges: pendingChanges.records)
+        syncEngine.state.add(pendingRecordZoneChanges: pendingChanges.records.filter { change in
+            switch change {
+            case .saveRecord(let id), .deleteRecord(let id): !purgedZones.contains(id.zoneID)
+            @unknown default: false
+            }
+        })
     }
 
     private func retryChanges(
@@ -197,6 +219,7 @@ private extension CloudKitSyncWorker {
         for failedSave: CKSyncEngine.Event.SentRecordZoneChanges.FailedRecordSave
     ) async -> (records: [CKSyncEngine.PendingRecordZoneChange], database: [CKSyncEngine.PendingDatabaseChange]) {
         let recordID = failedSave.record.recordID
+        guard await store.hasPendingMutation(for: recordID) else { return ([], []) }
         let hasPendingZoneRecovery = await store.requiresZoneRecovery(for: recordID)
         let retryReason = CloudSyncFailurePolicy.retryReason(
             for: failedSave.error,
@@ -271,7 +294,8 @@ private extension CloudKitSyncWorker {
         }
         await store.markZoneRecoveryRequired(for: recordID)
         let recovery = CloudKitPartnerZoneRecovery(database: database, scope: scope)
-        let recoveryResult = await recovery.recreate(for: mutation)
+        guard let recoveryResult = await recovery.recreate(for: mutation, store: store),
+              await store.hasPendingMutation(for: recordID) else { return ([], []) }
         if case .failed(let recoveryFailure) = recoveryResult {
             await store.registerZoneRecoveryFailure(for: recordID)
             await store.recordRecoverableError(recoveryFailure.summary)
@@ -281,7 +305,7 @@ private extension CloudKitSyncWorker {
         await store.prepareRetryWithoutSystemFields(recordID: recordID, reason: .zoneRecovery)
         if case .createdShareRequiresInvitation = recoveryResult {
             await MainActor.run {
-                NotificationCenter.default.post(name: .openTVCloudShareRequiresInvitation, object: nil)
+                NotificationCenter.default.post(name: .openTVCloudShareRequiresInvitation, object: recordID.zoneID)
             }
         }
         return ([.saveRecord(recordID)], [])

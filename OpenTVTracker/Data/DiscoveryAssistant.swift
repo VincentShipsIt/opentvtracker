@@ -245,7 +245,8 @@ extension DiscoveryAssistantEngine {
         }
         let provider = title.providers.first?.name ?? "your services"
         let rating = title.rating.formatted(.number.precision(.fractionLength(1)))
-        return "\(lead). Rated \(rating) · \(title.runtimeMinutes) min · \(provider)."
+        let runtime = title.runtimeMinutes > 0 ? " · \(title.runtimeMinutes) min" : ""
+        return "\(lead). Rated \(rating)\(runtime) · \(provider)."
     }
 
     private static func summary(
@@ -253,7 +254,7 @@ extension DiscoveryAssistantEngine {
         selectedProviderIDs: Set<StreamingProvider.ID>
     ) -> String {
         guard !matches.isEmpty else {
-            return "No exact match is available on your selected services. Try relaxing the runtime or rating."
+            return "No exact match in the picks loaded for your services. Try a different genre or search in Picks."
         }
         let providerNames = StreamingProvider.supportedSubscriptions
             .filter { selectedProviderIDs.contains($0.id) }
@@ -344,7 +345,11 @@ extension DiscoveryAssistantEngine {
     }
 
     private static func normalizedGenre(_ genre: String) -> String {
-        genre.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+        let key = genre.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+        switch key {
+        case "science fiction", "sci-fi & fantasy", "science-fiction": return "sci-fi"
+        default: return key
+        }
     }
 
     private static func isBetterMatch(_ lhs: DiscoveryAssistantMatch, _ rhs: DiscoveryAssistantMatch) -> Bool {

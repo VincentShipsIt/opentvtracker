@@ -187,6 +187,17 @@ protocol PartnerActivityNotifying: Sendable {
         about activities: [SharedActivity],
         in space: SharedSpace
     ) async
+    func notify(
+        about drops: [CircleDrop],
+        in space: SharedSpace
+    ) async
+}
+
+extension PartnerActivityNotifying {
+    func notify(
+        about _: [CircleDrop],
+        in _: SharedSpace
+    ) async {}
 }
 
 struct NoopPartnerActivityNotifier: PartnerActivityNotifying {
@@ -194,6 +205,11 @@ struct NoopPartnerActivityNotifier: PartnerActivityNotifying {
 
     func notify(
         about _: [SharedActivity],
+        in _: SharedSpace
+    ) async {}
+
+    func notify(
+        about _: [CircleDrop],
         in _: SharedSpace
     ) async {}
 }
