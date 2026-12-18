@@ -42,6 +42,24 @@ final class ChatFrontDoorUITests: XCTestCase {
         XCTAssertEqual(pass.label, original)
     }
 
+    func testUndoResetsWhenChangingLocalGroups() {
+        app.buttons["picks.layout-toggle"].tap()
+        app.buttons["picks.pass"].tap()
+        let undo = app.buttons["picks.undo"]
+        let enabled = NSPredicate(format: "enabled == true")
+        let ready = XCTNSPredicateExpectation(predicate: enabled, object: undo)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 5), .completed)
+        app.buttons["space-mode-toggle"].tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'New Watch Group'")).firstMatch.tap()
+        let name = app.textFields["groups.name-field"]
+        name.tap()
+        name.typeText("Friends")
+        app.buttons["groups.create-confirm"].tap()
+        XCTAssertTrue(app.buttons["space-mode-toggle"].label.contains("Friends"))
+        XCTAssertTrue(undo.exists)
+        XCTAssertFalse(undo.isEnabled)
+    }
+
     func testUpNextOpensCalendar() {
         app.tabBars.buttons["Up Next"].tap()
         app.buttons["home.upcoming-calendar"].tap()

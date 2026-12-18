@@ -309,7 +309,7 @@ private extension PartnerInvitationView {
         do {
             try await sharingService.revoke(spaceID: space.id)
             invitationLinks = []
-            model.setSharedMembershipState(.revoked)
+            model.setSharedMembershipState(.revoked, for: space.id)
             errorMessage = nil
         } catch {
             errorMessage = error.localizedDescription
@@ -319,8 +319,8 @@ private extension PartnerInvitationView {
     private func leaveSpace() async {
         defer { requestGate.finish() }
         do {
-            try await sharingService.leave(space: model.sharedSpace)
-            model.setSharedMembershipState(.left)
+            try await sharingService.leave(space: space)
+            model.setSharedMembershipState(.left, for: space.id)
             dismiss()
         } catch {
             errorMessage = error.localizedDescription

@@ -61,8 +61,8 @@ actor CloudKitSyncCoordinator {
         await worker(for: scope).cachedPayload(recordID: recordID)
     }
 
-    func purge(scope: CloudDatabaseScope) async {
-        await worker(for: scope).purge()
+    func purge(zoneID: CKRecordZone.ID, scope: CloudDatabaseScope) async {
+        await worker(for: scope).purge(zoneID: zoneID)
     }
 
     private func worker(for scope: CloudDatabaseScope) -> CloudKitSyncWorker {
@@ -135,9 +135,22 @@ private actor CloudKitSyncWorker: CKSyncEngineDelegate {
         await store.cachedPayload(recordID: recordID)
     }
 
-    func purge() async {
-        await engine.cancelOperations()
-        await store.purge()
+    func purge(zoneID: CKRecordZone.ID) async {
+        let state = engine.state
+        state.remove(pendingRecordZoneChanges: state.pendingRecordZoneChanges.filter { change in
+            switch change {
+            case .saveRecord(let id), .deleteRecord(let id): id.zoneID == zoneID
+            @unknown default: false
+            }
+        })
+        state.remove(pendingDatabaseChanges: state.pendingDatabaseChanges.filter { change in
+            switch change {
+            case .saveZone(let zone): zone.zoneID == zoneID
+            case .deleteZone(let id): id == zoneID
+            @unknown default: false
+            }
+        })
+        await store.purge(zoneID: zoneID)
     }
 
     func handleEvent(_ event: CKSyncEngine.Event, syncEngine: CKSyncEngine) async {
@@ -281,7 +294,7 @@ private extension CloudKitSyncWorker {
         await store.prepareRetryWithoutSystemFields(recordID: recordID, reason: .zoneRecovery)
         if case .createdShareRequiresInvitation = recoveryResult {
             await MainActor.run {
-                NotificationCenter.default.post(name: .openTVCloudShareRequiresInvitation, object: nil)
+                NotificationCenter.default.post(name: .openTVCloudShareRequiresInvitation, object: recordID.zoneID)
             }
         }
         return ([.saveRecord(recordID)], [])

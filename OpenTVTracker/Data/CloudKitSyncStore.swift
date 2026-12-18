@@ -1,6 +1,16 @@
 import CloudKit
 import Foundation
 
+private extension CKRecordZone.ID {
+    var syncPrefix: String {
+        [ownerName, zoneName].map { Data($0.utf8).base64EncodedString() }.joined(separator: ":") + ":"
+    }
+}
+
+private extension CKRecord.ID {
+    var syncKey: String { zoneID.syncPrefix + Data(recordName.utf8).base64EncodedString() }
+}
+
 actor CloudKitSyncStore {
     private let scope: CloudDatabaseScope
     private let persistence: CloudKitSyncPersistence
@@ -17,22 +27,46 @@ actor CloudKitSyncStore {
     init(scope: CloudDatabaseScope, persistence: CloudKitSyncPersistence) {
         self.scope = scope
         self.persistence = persistence
-        outbox = persistence.loadOutbox()
+        // Older stores keyed pending work by record name. Only a queued mutation
+        // can identify which destination owned a legacy retry or recovery flag.
+        let saved = persistence.loadOutbox()
+        var retries = persistence.loadApplicationRetryCounts()
+        var recoveries = persistence.loadPendingZoneRecoveries()
+        let savedFields = persistence.loadSystemFields()
+        var fields = savedFields
+        for (key, mutation) in saved where key != mutation.recordID.syncKey {
+            let destination = mutation.recordID.syncKey
+            if let counts = retries.removeValue(forKey: key) { retries[destination] = counts }
+            if recoveries.remove(key) != nil { recoveries.insert(destination) }
+        }
+        for (key, data) in fields where !key.contains(":") {
+            fields[key] = nil
+            if let record = try? CloudRecordSystemFields.decode(data) {
+                fields[record.recordID.syncKey] = data
+            }
+        }
+        outbox = saved.values.keyedByKeepingLast(\.recordID.syncKey)
         cache = persistence.loadCache()
-        systemFields = persistence.loadSystemFields()
-        applicationRetryCounts = persistence.loadApplicationRetryCounts()
-        pendingZoneRecoveries = persistence.loadPendingZoneRecoveries()
+        systemFields = fields
+        applicationRetryCounts = retries
+        pendingZoneRecoveries = recoveries
+        if saved != outbox || fields != savedFields {
+            persistence.saveSystemFields(fields)
+            persistence.saveApplicationRetryCounts(retries)
+            persistence.savePendingZoneRecoveries(recoveries)
+            persistence.saveOutbox(outbox)
+        }
     }
 
     func enqueue(_ mutation: CloudSyncMutation) {
-        outbox[mutation.id] = mutation
-        applicationRetryCounts[mutation.id] = nil
+        outbox[mutation.recordID.syncKey] = mutation
+        applicationRetryCounts[mutation.recordID.syncKey] = nil
         persistOutbox()
         persistApplicationRetryCounts()
     }
 
     func record(for recordID: CKRecord.ID) -> CKRecord? {
-        guard var mutation = outbox[recordID.recordName], mutation.recordID == recordID,
+        guard var mutation = outbox[recordID.syncKey], mutation.recordID == recordID,
               let payload = mutation.payload else { return nil }
         // A fetch can advance the change tag while an offline edit is queued.
         // Merge that payload too or the queued snapshot can silently replace the other phone's changes.
@@ -45,7 +79,7 @@ actor CloudKitSyncStore {
         }
         return CloudSyncRecordBuilder.record(
             for: mutation,
-            systemFields: systemFields[recordID.recordName]
+            systemFields: systemFields[recordID.syncKey]
         )
     }
 
@@ -56,38 +90,33 @@ actor CloudKitSyncStore {
 
     private func cachePayload(_ record: CKRecord) {
         if let payload = record["payload"] as? Data {
-            cache[cacheKey(record.recordID)] = payload
+            cache[record.recordID.syncKey] = payload
             persistence.saveCache(cache)
         }
     }
 
     func removeCached(recordID: CKRecord.ID) {
-        cache.removeValue(forKey: cacheKey(recordID))
-        systemFields.removeValue(forKey: recordID.recordName)
+        cache.removeValue(forKey: recordID.syncKey)
+        systemFields.removeValue(forKey: recordID.syncKey)
         persistence.saveCache(cache)
         persistSystemFields()
     }
 
-    private func cacheKey(_ id: CKRecord.ID) -> String {
-        [id.zoneID.ownerName, id.zoneID.zoneName, id.recordName]
-            .map { Data($0.utf8).base64EncodedString() }.joined(separator: ":")
-    }
-
     func cachedPayload(recordID: CKRecord.ID) -> Data? {
-        cache[cacheKey(recordID)]
+        cache[recordID.syncKey]
     }
 
     func acknowledge(saved: [CKRecord], deleted: [CKRecord.ID]) {
         for record in saved {
             guard persistSystemFields(for: record) else { continue }
             if record.recordID.recordName == CloudSyncPayloadCodec.feedID { cachePayload(record) }
-            if let pending = outbox[record.recordID.recordName],
+            if let pending = outbox[record.recordID.syncKey],
                pending.recordID != record.recordID || pending.updatedAt > (record["updatedAt"] as? Date ?? .distantFuture) {
                 continue
             }
-            outbox.removeValue(forKey: record.recordID.recordName)
-            applicationRetryCounts[record.recordID.recordName] = nil
-            pendingZoneRecoveries.remove(record.recordID.recordName)
+            outbox.removeValue(forKey: record.recordID.syncKey)
+            applicationRetryCounts[record.recordID.syncKey] = nil
+            pendingZoneRecoveries.remove(record.recordID.syncKey)
         }
         for recordID in deleted {
             acknowledgeDeleted(recordID)
@@ -98,10 +127,10 @@ actor CloudKitSyncStore {
     }
 
     func acknowledgeDeleted(_ recordID: CKRecord.ID) {
-        outbox.removeValue(forKey: recordID.recordName)
-        systemFields.removeValue(forKey: recordID.recordName)
-        applicationRetryCounts[recordID.recordName] = nil
-        pendingZoneRecoveries.remove(recordID.recordName)
+        outbox.removeValue(forKey: recordID.syncKey)
+        systemFields.removeValue(forKey: recordID.syncKey)
+        applicationRetryCounts[recordID.syncKey] = nil
+        pendingZoneRecoveries.remove(recordID.syncKey)
         persistOutbox()
         persistSystemFields()
         persistApplicationRetryCounts()
@@ -112,11 +141,11 @@ actor CloudKitSyncStore {
         for recordID: CKRecord.ID,
         reason: CloudSyncRetryReason
     ) -> Int {
-        applicationRetryCounts[recordID.recordName]?[reason.rawValue, default: 0] ?? 0
+        applicationRetryCounts[recordID.syncKey]?[reason.rawValue, default: 0] ?? 0
     }
 
     func prepareConflictRetry(_ serverRecord: CKRecord, recordID: CKRecord.ID) -> Bool {
-        guard let mutation = outbox[recordID.recordName],
+        guard let mutation = outbox[recordID.syncKey],
               let mergedMutation = CloudSyncConflictResolver.merging(
                   mutation: mutation,
                   into: serverRecord
@@ -125,7 +154,7 @@ actor CloudKitSyncStore {
         }
         CloudSyncRecordBuilder.populate(serverRecord, from: mergedMutation)
         guard persistSystemFields(for: serverRecord) else { return false }
-        outbox[recordID.recordName] = mergedMutation
+        outbox[recordID.syncKey] = mergedMutation
         persistOutbox()
         registerApplicationRetry(for: recordID, reason: .conflict)
         return true
@@ -135,23 +164,23 @@ actor CloudKitSyncStore {
         recordID: CKRecord.ID,
         reason: CloudSyncRetryReason
     ) {
-        systemFields.removeValue(forKey: recordID.recordName)
+        systemFields.removeValue(forKey: recordID.syncKey)
         persistSystemFields()
         registerApplicationRetry(for: recordID, reason: reason)
     }
 
     func markZoneRecoveryRequired(for recordID: CKRecord.ID) {
-        pendingZoneRecoveries.insert(recordID.recordName)
+        pendingZoneRecoveries.insert(recordID.syncKey)
         persistence.savePendingZoneRecoveries(pendingZoneRecoveries)
     }
 
     func completeZoneRecovery(for recordID: CKRecord.ID) {
-        pendingZoneRecoveries.remove(recordID.recordName)
+        pendingZoneRecoveries.remove(recordID.syncKey)
         persistence.savePendingZoneRecoveries(pendingZoneRecoveries)
     }
 
     func requiresZoneRecovery(for recordID: CKRecord.ID) -> Bool {
-        pendingZoneRecoveries.contains(recordID.recordName)
+        pendingZoneRecoveries.contains(recordID.syncKey)
     }
 
     func registerZoneRecoveryFailure(for recordID: CKRecord.ID) {
@@ -159,15 +188,15 @@ actor CloudKitSyncStore {
     }
 
     func mutation(for recordID: CKRecord.ID) -> CloudSyncMutation? {
-        outbox[recordID.recordName]
+        outbox[recordID.syncKey]
     }
 
     func hasPendingMutation(for recordID: CKRecord.ID) -> Bool {
-        outbox[recordID.recordName] != nil
+        outbox[recordID.syncKey] != nil
     }
 
     func hasSystemFields(for recordID: CKRecord.ID) -> Bool {
-        systemFields[recordID.recordName] != nil
+        systemFields[recordID.syncKey] != nil
     }
 
     func handleAccountChange(_ change: CKSyncEngine.Event.AccountChange.ChangeType) {
@@ -189,6 +218,20 @@ actor CloudKitSyncStore {
         persistence.saveError(message)
     }
 
+    func purge(zoneID: CKRecordZone.ID) {
+        let prefix = zoneID.syncPrefix
+        outbox = outbox.filter { !$0.key.hasPrefix(prefix) }
+        cache = cache.filter { !$0.key.hasPrefix(prefix) }
+        systemFields = systemFields.filter { !$0.key.hasPrefix(prefix) }
+        applicationRetryCounts = applicationRetryCounts.filter { !$0.key.hasPrefix(prefix) }
+        pendingZoneRecoveries = pendingZoneRecoveries.filter { !$0.hasPrefix(prefix) }
+        persistOutbox()
+        persistence.saveCache(cache)
+        persistSystemFields()
+        persistApplicationRetryCounts()
+        persistence.savePendingZoneRecoveries(pendingZoneRecoveries)
+    }
+
     func purge() {
         cache = [:]
         outbox = [:]
@@ -205,7 +248,7 @@ actor CloudKitSyncStore {
     @discardableResult
     private func persistSystemFields(for record: CKRecord) -> Bool {
         do {
-            systemFields[record.recordID.recordName] = try CloudRecordSystemFields.encode(record)
+            systemFields[record.recordID.syncKey] = try CloudRecordSystemFields.encode(record)
             persistSystemFields()
             return true
         } catch {
@@ -228,7 +271,7 @@ actor CloudKitSyncStore {
         for recordID: CKRecord.ID,
         reason: CloudSyncRetryReason
     ) {
-        applicationRetryCounts[recordID.recordName, default: [:]][reason.rawValue, default: 0] += 1
+        applicationRetryCounts[recordID.syncKey, default: [:]][reason.rawValue, default: 0] += 1
         persistApplicationRetryCounts()
     }
 

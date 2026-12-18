@@ -206,10 +206,12 @@ struct PicksSwipeDeckView: View {
             dragOffset = CGSize(width: targetX, height: 24)
         }
 
+        let groupID = model.activeSharedSpaceID
         Task { @MainActor in
             if !reduceMotion {
                 try? await Task.sleep(for: .milliseconds(200))
             }
+            guard groupID == model.activeSharedSpaceID else { return }
             let wasOtherLiked = audience != .solo
                 && !model.suggestionVoteBoard.otherLikedMemberIDs(for: title.id).isEmpty
             model.castSuggestionVote(choice, for: title, audience: audience)

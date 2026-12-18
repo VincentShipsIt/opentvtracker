@@ -275,7 +275,7 @@ extension AppModel {
         return valuesByID.values.sorted { $0.id < $1.id }
     }
 
-    private func cloudSyncContext(for space: SharedSpace) -> (zoneID: CKRecordZone.ID, scope: CloudDatabaseScope) {
+    func cloudSyncContext(for space: SharedSpace) -> (zoneID: CKRecordZone.ID, scope: CloudDatabaseScope) {
         let defaultZoneID = CloudKitPartnerSharingService.zoneID(for: space.id)
         let zoneID = CKRecordZone.ID(
             zoneName: space.cloudZoneName ?? defaultZoneID.zoneName,

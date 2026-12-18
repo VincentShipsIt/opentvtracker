@@ -204,8 +204,10 @@ struct OpenTVTrackerApp: App {
                 .onReceive(NotificationCenter.default.publisher(for: .openTVCloudSharedStateChanged)) { _ in
                     Task { await model.applyLatestCloudSharedState() }
                 }
-                .onReceive(NotificationCenter.default.publisher(for: .openTVCloudShareRequiresInvitation)) { _ in
-                    model.markPartnerReinvitationRequired()
+                .onReceive(NotificationCenter.default.publisher(for: .openTVCloudShareRequiresInvitation)) { event in
+                    if let zoneID = event.object as? CKRecordZone.ID {
+                        model.markPartnerReinvitationRequired(for: zoneID)
+                    }
                 }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .inactive || phase == .background {

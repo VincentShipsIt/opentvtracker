@@ -32,6 +32,7 @@ struct PicksHomeView: View {
                         onMatched: { matchedTitle = $0 }
                     )
                     .id(audience)
+                    .id(model.activeSharedSpaceID)
                 case .grid:
                     PicksLibraryGridView(
                         titles: model.rankedPicks(
@@ -79,6 +80,7 @@ struct PicksHomeView: View {
                     )
                 }
             }
+            .onChange(of: model.activeSharedSpaceID) { swipeHistory.removeAll() }
             .onChange(of: audience) { swipeHistory.removeAll() }
             .onChange(of: model.sharedSpace.cloudOwnerName) { swipeHistory.removeAll() }
             .onChange(of: model.sharedSpace.cloudZoneName) { swipeHistory.removeAll() }

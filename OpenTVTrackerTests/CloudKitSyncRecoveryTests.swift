@@ -166,8 +166,7 @@ final class CloudKitSyncRecoveryTests: XCTestCase {
 }
 
 private extension CloudKitSyncRecoveryTests {
-    static func mutation() throws -> CloudSyncMutation {
-        let zoneID = CKRecordZone.ID(zoneName: "partner-test")
+    static func mutation(zoneID: CKRecordZone.ID = CKRecordZone.ID(zoneName: "partner-test")) throws -> CloudSyncMutation {
         let space = SharedSpace(
             id: "space",
             name: "Our space",
@@ -219,5 +218,62 @@ extension CloudKitSyncRecoveryTests {
         let payload = try XCTUnwrap(queued?["payload"] as? Data)
         XCTAssertEqual(Set(try CloudSyncPayloadCodec.decode(payload).titleIDs), ["local", "remote"])
         XCTAssertEqual(queued?.parent?.recordID.recordName, "space-root")
+    }
+}
+
+extension CloudKitSyncRecoveryTests {
+    func testSameNameAcrossOwnersAndZonesSurvivesReloadAcknowledgementAndPurge() async throws {
+        let persistence = Self.persistence()
+        defer { persistence.purge() }
+        let first = try Self.mutation(zoneID: .init(zoneName: "primary", ownerName: "alice"))
+        let second = try Self.mutation(zoneID: .init(zoneName: "primary", ownerName: "bob"))
+        let third = try Self.mutation(zoneID: .init(zoneName: "friends", ownerName: "bob"))
+        let store = CloudKitSyncStore(scope: .privateDatabase, persistence: persistence)
+        for mutation in [first, second, third] {
+            await store.enqueue(mutation)
+            await store.markZoneRecoveryRequired(for: mutation.recordID)
+            await store.registerZoneRecoveryFailure(for: mutation.recordID)
+            await store.cache(CloudSyncRecordBuilder.record(for: mutation, systemFields: nil))
+        }
+        let restored = CloudKitSyncStore(scope: .privateDatabase, persistence: persistence)
+        await restored.acknowledge(saved: [CloudSyncRecordBuilder.record(for: first, systemFields: nil)], deleted: [])
+        await restored.purge(zoneID: third.recordID.zoneID)
+        let finalStore = CloudKitSyncStore(scope: .privateDatabase, persistence: persistence)
+        let queued = await finalStore.mutation(for: second.recordID)
+        let fields = await finalStore.hasSystemFields(for: second.recordID)
+        let recovery = await finalStore.requiresZoneRecovery(for: second.recordID)
+        let retries = await finalStore.applicationRetryCount(for: second.recordID, reason: .zoneRecovery)
+        let cached = await finalStore.cachedPayload(recordID: second.recordID)
+        XCTAssertEqual(queued, second)
+        XCTAssertTrue(fields)
+        XCTAssertTrue(recovery)
+        XCTAssertEqual(retries, 1)
+        XCTAssertEqual(cached, second.payload)
+        XCTAssertEqual(persistence.loadOutbox().count, 1)
+        XCTAssertEqual(persistence.loadCache().count, 2)
+        XCTAssertEqual(persistence.loadSystemFields().count, 2)
+        XCTAssertEqual(persistence.loadPendingZoneRecoveries().count, 1)
+        XCTAssertEqual(persistence.loadApplicationRetryCounts().count, 1)
+    }
+
+    func testMigratesLegacyRecordNameKeysToTheirOriginalDestination() async throws {
+        let persistence = Self.persistence()
+        defer { persistence.purge() }
+        let mutation = try Self.mutation()
+        let record = CloudSyncRecordBuilder.record(for: mutation, systemFields: nil)
+        persistence.saveOutbox([mutation.id: mutation])
+        persistence.saveSystemFields([mutation.id: try CloudRecordSystemFields.encode(record)])
+        persistence.savePendingZoneRecoveries([mutation.id])
+        persistence.saveApplicationRetryCounts([mutation.id: [CloudSyncRetryReason.zoneRecovery.rawValue: 1]])
+        let store = CloudKitSyncStore(scope: .privateDatabase, persistence: persistence)
+        let queued = await store.mutation(for: mutation.recordID)
+        let fields = await store.hasSystemFields(for: mutation.recordID)
+        let recovery = await store.requiresZoneRecovery(for: mutation.recordID)
+        let retries = await store.applicationRetryCount(for: mutation.recordID, reason: .zoneRecovery)
+        XCTAssertEqual(queued, mutation)
+        XCTAssertTrue(fields)
+        XCTAssertTrue(recovery)
+        XCTAssertEqual(retries, 1)
+        XCTAssertNil(persistence.loadOutbox()[mutation.id])
     }
 }

@@ -45,10 +45,15 @@ final class TogetherExperienceTests: XCTestCase {
         snapshot.sharedSpace.membershipState = .accepted
         let model = AppModel(store: MemoryLibraryStore(), seed: snapshot)
 
-        model.markPartnerReinvitationRequired()
-
-        XCTAssertEqual(model.togetherConnectionPhase, .expired)
-        XCTAssertTrue(model.sharedSpace.isCloudSharingEnabled)
+        let original = model.sharedSpace
+        let other = model.createWatchGroup(named: "Friends")
+        model.sharedSpace.isCloudSharingEnabled = true
+        model.sharedSpace.membershipState = .pending
+        model.markPartnerReinvitationRequired(for: model.cloudSyncContext(for: original).zoneID)
+        XCTAssertEqual(model.activeSharedSpaceID, other.id)
+        XCTAssertEqual(model.sharedSpace.membershipState, .pending)
+        XCTAssertEqual(model.watchGroups.first?.membershipState, .expired)
+        XCTAssertTrue(model.watchGroups.first?.isCloudSharingEnabled == true)
     }
 
     func testMemberProgressIsScopedAndIgnoresSupersededEvents() throws {

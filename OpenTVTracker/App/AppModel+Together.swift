@@ -1,3 +1,4 @@
+import CloudKit
 import Foundation
 
 enum TogetherConnectionPhase: Hashable, Sendable {
@@ -82,24 +83,23 @@ extension AppModel {
         syncSharedStateSoon()
     }
 
-    func setSharedMembershipState(_ state: SharedMembershipState) {
-        let wasSharing = sharedSpace.isCloudSharingEnabled
-        let wasOwner = sharedSpace.isCurrentUserShareOwner != false
-        sharedSpace.membershipState = state
-        sharedSpace.isCloudSharingEnabled = state == .pending || state == .accepted
+    func setSharedMembershipState(_ state: SharedMembershipState, for spaceID: SharedSpace.ID) {
+        guard let index = sharedSpaces.firstIndex(where: { $0.id == spaceID }) else { return }
+        let wasSharing = sharedSpaces[index].isCloudSharingEnabled
+        let context = cloudSyncContext(for: sharedSpaces[index])
+        sharedSpaces[index].membershipState = state
+        sharedSpaces[index].isCloudSharingEnabled = state == .pending || state == .accepted
         if state == .revoked || state == .left {
             // A former partner's votes and circle drops must not resurface in the next shared space.
-            sharedSpace.suggestionVotes = nil
-            sharedSpace.circleDrops = nil
+            sharedSpaces[index].suggestionVotes = nil
+            sharedSpaces[index].circleDrops = nil
         }
         persist()
-        if sharedSpace.isCloudSharingEnabled {
-            syncSharedStateSoon()
+        if sharedSpaces[index].isCloudSharingEnabled {
+            syncSharedStateSoon(for: spaceID)
         } else if wasSharing {
             Task {
-                await CloudKitSyncCoordinator.shared.purge(
-                    scope: wasOwner ? .privateDatabase : .sharedDatabase
-                )
+                await CloudKitSyncCoordinator.shared.purge(zoneID: context.zoneID, scope: context.scope)
             }
         }
     }
@@ -117,10 +117,11 @@ extension AppModel {
         Task { await partnerActivityNotifier.requestAuthorization() }
     }
 
-    func markPartnerReinvitationRequired() {
-        guard sharedSpace.isCurrentUserShareOwner == true else { return }
-        sharedSpace.membershipState = .expired
-        sharedSpace.isCloudSharingEnabled = true
+    func markPartnerReinvitationRequired(for zoneID: CKRecordZone.ID) {
+        guard let index = sharedSpaces.firstIndex(where: {
+            $0.isCloudSharingEnabled && $0.isCurrentUserShareOwner == true && cloudSyncContext(for: $0).zoneID == zoneID
+        }) else { return }
+        sharedSpaces[index].membershipState = .expired
         persist()
     }
 
