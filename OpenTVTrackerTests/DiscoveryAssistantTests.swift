@@ -50,6 +50,21 @@ final class DiscoveryAssistantTests: XCTestCase {
         XCTAssertNotEqual(shared.matches.map(\.score), personal.matches.map(\.score))
     }
 
+    func testGroupPromptPreservesUserTextAndMatchesCatalogGenreNames() throws {
+        var title = try XCTUnwrap(LibrarySnapshot.sample.titles.first { $0.id == "severance" })
+        title.genres = ["Sci-Fi & Fantasy"]
+        var conversation = DiscoveryConversation()
+        let turn = conversation.ask(
+            "Mind-bending sci-fi like Severance",
+            titles: [title],
+            selectedProviderIDs: defaultProviderIDs,
+            tasteProfiles: [],
+            forGroup: true
+        )
+        XCTAssertEqual(turn.prompt, "Mind-bending sci-fi like Severance")
+        XCTAssertEqual(turn.response.matches.first?.title.id, title.id)
+    }
+
     func testAssistantReturnsClearEmptyState() {
         let response = DiscoveryAssistantEngine.respond(
             to: "A movie rated above 9.9 under 10 minutes",

@@ -299,7 +299,7 @@ private struct SwipeDeckPosterView: View {
         if let genre = title.genres.first {
             parts.append(genre)
         }
-        parts.append("\(title.runtimeMinutes)m")
+        if title.runtimeMinutes > 0 { parts.append("\(title.runtimeMinutes)m") }
         return parts.joined(separator: " · ")
     }
 }

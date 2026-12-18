@@ -70,6 +70,7 @@ struct AudienceMenuButton: View {
                     .font(.caption2.weight(.bold))
                     .foregroundStyle(.white.opacity(0.7))
             }
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .padding(.leading, 12)
             .padding(.trailing, 12)
             .frame(height: 40)
@@ -135,6 +136,8 @@ struct RecommendToGroupSheet: View {
 
     @State private var selectedGroupIDs: Set<SharedSpace.ID> = []
     @State private var note = ""
+    @State private var didShare = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         NavigationStack {
@@ -200,7 +203,7 @@ struct RecommendToGroupSheet: View {
                         for groupID in selectedGroupIDs {
                             model.dropToGroup(title, groupID: groupID, note: note)
                         }
-                        dismiss()
+                        didShare = true
                     }
                     .fontWeight(.semibold)
                     .disabled(selectedGroupIDs.isEmpty)
@@ -213,6 +216,24 @@ struct RecommendToGroupSheet: View {
                 }
             }
         }
+        .disabled(didShare)
+        .interactiveDismissDisabled(didShare)
+        .overlay {
+            if didShare {
+                VStack(spacing: 12) {
+                    OpenTVMark(winking: !reduceMotion)
+                        .transition(.scale(scale: 0.75).combined(with: .opacity))
+                    Text("Recommendation saved").font(.headline)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(.regularMaterial)
+                .task {
+                    try? await Task.sleep(for: .milliseconds(1000))
+                    if !Task.isCancelled { dismiss() }
+                }
+            }
+        }
+        .animation(reduceMotion ? nil : .spring(duration: 0.35), value: didShare)
         .presentationDetents([.medium, .large])
     }
 }
@@ -230,6 +251,7 @@ struct OverlayIconButton: View {
                 Image(systemName: systemImage)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(isActive ? .black : .white)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .frame(width: 36, height: 36)
                     .background {
                         if isActive {

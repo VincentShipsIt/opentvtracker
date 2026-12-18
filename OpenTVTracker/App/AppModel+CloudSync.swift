@@ -103,6 +103,7 @@ extension AppModel {
         let localSpace = sharedSpaces[spaceIndex]
         let context = cloudSyncContext(for: localSpace)
         guard var remoteSpace = cachedSnapshot(state: state, feed: feed, fallback: localSpace) else { return }
+        remoteSpace.id = localSpace.id
         let currentMemberID = localSpace.resolvedCurrentMemberID
         let newConversationEvents = newConversationEvents(in: remoteSpace, against: localSpace)
         remoteSpace.members = mergingMembers(

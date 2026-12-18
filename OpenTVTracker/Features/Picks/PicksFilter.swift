@@ -25,7 +25,7 @@ enum PicksRuntimeFilter: String, CaseIterable, Hashable, Identifiable, Sendable 
     func matches(_ runtimeMinutes: Int) -> Bool {
         switch self {
         case .any: true
-        case .short: runtimeMinutes <= 40
+        case .short: runtimeMinutes > 0 && runtimeMinutes <= 40
         case .standard: runtimeMinutes > 40 && runtimeMinutes <= 65
         case .feature: runtimeMinutes > 65
         }

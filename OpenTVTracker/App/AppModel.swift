@@ -26,7 +26,14 @@ final class AppModel {
     }
     var soloVotes: [SharedSuggestionVote] = []
     var sharedSpaces: [SharedSpace]
-    var activeSharedSpaceID: SharedSpace.ID
+    var activeSharedSpaceID: SharedSpace.ID {
+        didSet {
+            guard oldValue != activeSharedSpaceID else { return }
+            recommendationTask?.cancel()
+            recommendationRequestID = UUID()
+            remoteRankedRecommendations = []
+        }
+    }
     var diaryEntries: [ViewingDiaryEntry]
     var lists: [MediaList]
     private(set) var selectedProviderIDs: Set<StreamingProvider.ID>
@@ -152,8 +159,8 @@ final class AppModel {
         return titles.filter { sharedIDs.contains($0.id) }
     }
     var snapshot: LibrarySnapshot {
-        let primary = sharedSpaces.first ?? sharedSpace
-        let extras = Array(sharedSpaces.dropFirst())
+        let primary = sharedSpace
+        let extras = sharedSpaces.filter { $0.id != primary.id }
         return LibrarySnapshot(
             titles: titles,
             sharedSpace: primary,
@@ -169,7 +176,7 @@ final class AppModel {
             soloVotes: soloVotes.isEmpty ? nil : soloVotes,
             lists: lists,
             additionalSharedSpaces: extras.isEmpty ? nil : extras,
-            activeSharedSpaceID: activeSharedSpaceID == primary.id ? nil : activeSharedSpaceID
+            activeSharedSpaceID: nil
         )
     }
 

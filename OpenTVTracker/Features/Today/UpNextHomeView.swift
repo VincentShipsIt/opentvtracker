@@ -42,12 +42,18 @@ struct UpNextHomeView: View {
             }
             .background(Color.black.ignoresSafeArea())
             .navigationTitle("Up Next")
-            .navigationBarTitleDisplayMode(.inline)
+            .navigationBarTitleDisplayMode(.large)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     AudienceMenuButton(audience: $audience)
                 }
                 .sharedBackgroundVisibility(.hidden)
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Settings", systemImage: "gearshape") {
+                        showsSettings = true
+                    }
+                    .accessibilityIdentifier("upnext.settings")
+                }
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     NavigationLink {
                         UpcomingCalendarView()
@@ -60,11 +66,6 @@ struct UpNextHomeView: View {
                         showsFullLibrary = true
                     }
                     .accessibilityIdentifier("upnext.library")
-
-                    Button("Settings", systemImage: "gearshape") {
-                        showsSettings = true
-                    }
-                    .accessibilityIdentifier("upnext.settings")
                 }
             }
             .navigationDestination(for: MediaTitle.self) { title in

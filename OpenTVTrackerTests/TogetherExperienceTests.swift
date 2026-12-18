@@ -254,10 +254,14 @@ extension TogetherExperienceTests {
         XCTAssertEqual(model.watchGroups.count, 2)
         XCTAssertEqual(model.activeWatchGroup.id, friendsGroup.id)
 
-        let title = try XCTUnwrap(model.titles.first)
+        var title = try XCTUnwrap(model.titles.first)
+        title.notes = "Private"
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         model.dropToGroup(title, groupID: originalGroupID, note: "Date night pick!", at: now)
 
+        let metadata = try XCTUnwrap(model.watchGroups.first?.titleMetadata?.first { $0.id == title.id })
+        XCTAssertNil(metadata.notes)
+        XCTAssertEqual(model.snapshot.sharedSpace.id, friendsGroup.id)
         model.selectWatchGroup(originalGroupID)
         XCTAssertEqual(model.circleDrops.first?.titleID, title.id)
         XCTAssertEqual(model.circleDrops.first?.note, "Date night pick!")

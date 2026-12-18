@@ -126,7 +126,9 @@ extension AppModel {
 
     func acceptPartnerShare(_ location: PartnerShareLocation) {
         let member = PartnerDeviceIdentity.currentMember
-        if let existingIndex = sharedSpaces.firstIndex(where: { $0.cloudZoneName == location.zoneName }) {
+        if let existingIndex = sharedSpaces.firstIndex(where: {
+            $0.cloudZoneName == location.zoneName && $0.cloudOwnerName == location.ownerName
+        }) {
             sharedSpaces[existingIndex] = sharedSpaces[existingIndex].joining(location, as: member)
             activeSharedSpaceID = sharedSpaces[existingIndex].id
         } else if !sharedSpace.isCloudSharingEnabled,
@@ -297,7 +299,7 @@ extension AppModel {
         sharedSpace.titleMetadata = metadata
     }
 
-    private func sharedMetadataCopy(of title: MediaTitle) -> MediaTitle {
+    func sharedMetadataCopy(of title: MediaTitle) -> MediaTitle {
         var metadata = title
         metadata.state = .planned
         metadata.progress = nil
@@ -350,6 +352,7 @@ extension SharedSpace {
         }
         // Never relabel another circle’s notes, votes, or pitches with a new destination.
         var space = LibrarySnapshot.empty.sharedSpace
+        space.id = id
         space.cloudZoneName = location.zoneName
         space.cloudOwnerName = location.ownerName
         space.isCurrentUserShareOwner = false

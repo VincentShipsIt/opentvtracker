@@ -301,9 +301,9 @@ extension AppModel {
 
         var metadata = sharedSpaces[index].titleMetadata ?? []
         if let existingMetaIndex = metadata.firstIndex(where: { $0.id == title.id }) {
-            metadata[existingMetaIndex] = title
+            metadata[existingMetaIndex] = sharedMetadataCopy(of: title)
         } else {
-            metadata.append(title)
+            metadata.append(sharedMetadataCopy(of: title))
         }
         sharedSpaces[index].titleMetadata = metadata
 

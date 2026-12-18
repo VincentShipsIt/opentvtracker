@@ -232,14 +232,12 @@ struct ChatHomeView: View {
         var seenIDs: Set<MediaTitle.ID> = []
         let candidates = (model.discoverableTitles + model.catalogSearchResults)
             .filter { seenIDs.insert($0.id).inserted }
-        let enrichedPrompt = audience.prefersSharedTastes
-            ? "\(request) together"
-            : request
         conversation.ask(
-            enrichedPrompt,
+            request,
             titles: candidates,
             selectedProviderIDs: model.selectedProviderIDs,
-            tasteProfiles: audience.prefersSharedTastes ? (model.sharedSpace.tasteProfiles ?? []) : []
+            tasteProfiles: audience.prefersSharedTastes ? (model.sharedSpace.tasteProfiles ?? []) : [],
+            forGroup: audience.prefersSharedTastes
         )
         prompt = ""
         isPromptFocused = false

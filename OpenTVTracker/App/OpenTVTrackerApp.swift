@@ -9,6 +9,8 @@ struct PartnerShareLocation: Equatable, Sendable {
 }
 
 final class OpenTVAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    weak var model: AppModel?
+
     func application(
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
@@ -37,9 +39,12 @@ final class OpenTVAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificati
         }
         Task {
             await CloudKitSyncCoordinator.shared.start()
-            await MainActor.run {
-                NotificationCenter.default.post(name: .openTVCloudSharedStateChanged, object: nil)
+            guard let model, model.hasLoaded else {
+                completionHandler(.noData)
+                return
             }
+            await model.applyLatestCloudSharedState()
+            await model.flushPendingPersistence()
             completionHandler(.newData)
         }
     }
@@ -183,6 +188,7 @@ struct OpenTVTrackerApp: App {
                 .environment(\.allowsRemoteArtwork, allowsRemoteArtwork)
                 .environment(\.forcesTrailerPlaybackFailure, forcesTrailerPlaybackFailure)
                 .task {
+                    appDelegate.model = model
                     await model.load()
                     var joinedDuringLaunch = false
                     PartnerShareInbox.shared.attach { outcome in

@@ -93,7 +93,7 @@ struct PicksLibraryGridView: View {
         let loading = browsing ? model.isLoadingDiscoveryCatalog : model.isSearchingCatalog
         let error = browsing ? model.discoveryCatalogError : model.catalogSearchError
         let hasMore = browsing ? model.hasMoreDiscoveryCatalogTitles : model.hasMoreCatalogResults
-        if loading {
+        if loading || !model.hasLoaded {
             ProgressView().frame(maxWidth: .infinity)
         } else if error != nil {
             VStack(spacing: 10) {
@@ -202,7 +202,7 @@ struct PicksLibraryGridView: View {
         var parts: [String] = []
         if let provider = title.providers.first { parts.append(provider.name) }
         if let genre = title.genres.first { parts.append(genre) }
-        parts.append("\(title.runtimeMinutes)m")
+        if title.runtimeMinutes > 0 { parts.append("\(title.runtimeMinutes)m") }
         parts.append("★ \(title.rating.formatted(.number.precision(.fractionLength(1))))")
         return parts.joined(separator: " · ")
     }
@@ -302,13 +302,15 @@ private struct PicksGridTile: View {
                     .allowsHitTesting(false)
             }
 
-            HStack(spacing: 6) {
+            HStack(spacing: 0) {
                 Button(action: onRecommend) {
                     Image(systemName: "paperplane.fill")
                         .font(.caption2.weight(.bold))
                         .foregroundStyle(.white)
                         .frame(width: 30, height: 30)
                         .background(Color.black.opacity(0.55), in: Circle())
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Recommend \(title.title) to a group")
@@ -320,16 +322,19 @@ private struct PicksGridTile: View {
                         .foregroundStyle(isLiked ? .black : .white)
                         .frame(width: 30, height: 30)
                         .background(isLiked ? Color.green : Color.black.opacity(0.55), in: Circle())
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(isLiked ? "Remove like for \(title.title)" : "Like \(title.title)")
             }
-            .padding(8)
+            .padding(2)
         }
         .accessibilityIdentifier("picks.grid-tile.\(title.id)")
     }
 
     private var tileSubtitle: String {
+        guard title.runtimeMinutes > 0 else { return title.providers.first?.name ?? title.genres.first ?? "" }
         if let provider = title.providers.first {
             return "\(provider.name) · \(title.runtimeMinutes)m"
         }
