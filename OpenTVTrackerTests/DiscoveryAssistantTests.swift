@@ -230,3 +230,19 @@ final class DiscoveryAssistantTests: XCTestCase {
         XCTAssertEqual(Set(suggestions.map(\.id)).count, suggestions.count)
     }
 }
+
+extension DiscoveryAssistantTests {
+    @MainActor
+    func testSwipeContextChangesWhenLocalGroupJoinsInPlace() {
+        let model = AppModel(store: MemoryLibraryStore(), seed: .sample)
+        let local = model.swipeContext(for: .couple)
+        model.sharedSpace.cloudZoneName = "primary"
+        model.sharedSpace.cloudOwnerName = "alice"
+        let joined = model.swipeContext(for: .couple)
+        XCTAssertEqual(joined.groupID, local.groupID)
+        XCTAssertNotEqual(joined, local)
+        model.sharedSpace.cloudOwnerName = "bob"
+        XCTAssertNotEqual(model.swipeContext(for: .couple), joined)
+        XCTAssertNotEqual(model.swipeContext(for: .solo), model.swipeContext(for: .couple))
+    }
+}

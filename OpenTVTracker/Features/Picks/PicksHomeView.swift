@@ -23,7 +23,7 @@ struct PicksHomeView: View {
                 case .swipe:
                     PicksSwipeDeckView(
                         titles: model.rankedPicks(for: audience, filter: filter, excludeVoted: true),
-                        audience: audience,
+                        audience: $audience,
                         swipeHistory: $swipeHistory,
                         onSelectTitle: { path.append($0) },
                         onSwitchToGrid: { layoutMode = .grid },
@@ -31,8 +31,7 @@ struct PicksHomeView: View {
                         onResetFilters: { filter.reset() },
                         onMatched: { matchedTitle = $0 }
                     )
-                    .id(audience)
-                    .id(model.activeSharedSpaceID)
+                    .id(model.swipeContext(for: audience))
                 case .grid:
                     PicksLibraryGridView(
                         titles: model.rankedPicks(
@@ -80,10 +79,7 @@ struct PicksHomeView: View {
                     )
                 }
             }
-            .onChange(of: model.activeSharedSpaceID) { swipeHistory.removeAll() }
-            .onChange(of: audience) { swipeHistory.removeAll() }
-            .onChange(of: model.sharedSpace.cloudOwnerName) { swipeHistory.removeAll() }
-            .onChange(of: model.sharedSpace.cloudZoneName) { swipeHistory.removeAll() }
+            .onChange(of: model.swipeContext(for: audience)) { swipeHistory.removeAll() }
         }
     }
 

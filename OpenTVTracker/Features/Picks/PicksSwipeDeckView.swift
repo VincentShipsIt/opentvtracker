@@ -6,7 +6,7 @@ struct PicksSwipeDeckView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let titles: [MediaTitle]
-    let audience: WatchingAudience
+    @Binding var audience: WatchingAudience
     @Binding var swipeHistory: [MediaTitle.ID]
     let onSelectTitle: (MediaTitle) -> Void
     let onSwitchToGrid: () -> Void
@@ -206,12 +206,12 @@ struct PicksSwipeDeckView: View {
             dragOffset = CGSize(width: targetX, height: 24)
         }
 
-        let groupID = model.activeSharedSpaceID
+        let context = model.swipeContext(for: audience)
         Task { @MainActor in
             if !reduceMotion {
                 try? await Task.sleep(for: .milliseconds(200))
             }
-            guard groupID == model.activeSharedSpaceID else { return }
+            guard context == model.swipeContext(for: audience) else { return }
             let wasOtherLiked = audience != .solo
                 && !model.suggestionVoteBoard.otherLikedMemberIDs(for: title.id).isEmpty
             model.castSuggestionVote(choice, for: title, audience: audience)
@@ -303,5 +303,26 @@ private struct SwipeDeckPosterView: View {
         }
         if title.runtimeMinutes > 0 { parts.append("\(title.runtimeMinutes)m") }
         return parts.joined(separator: " · ")
+    }
+}
+
+struct SwipeContext: Hashable {
+    let audience: WatchingAudience
+    let groupID: SharedSpace.ID
+    let zone: String?
+    let owner: String?
+    let memberID: SpaceMember.ID
+}
+
+extension AppModel {
+    func swipeContext(for audience: WatchingAudience) -> SwipeContext {
+        let group = sharedSpace
+        return SwipeContext(
+            audience: audience,
+            groupID: group.id,
+            zone: group.cloudZoneName,
+            owner: group.cloudOwnerName,
+            memberID: currentMemberID
+        )
     }
 }

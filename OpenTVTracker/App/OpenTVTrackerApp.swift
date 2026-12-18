@@ -9,7 +9,7 @@ struct PartnerShareLocation: Equatable, Sendable {
 }
 
 final class OpenTVAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
-    weak var model: AppModel?
+    lazy var model = AppModel()
 
     func application(
         _ application: UIApplication,
@@ -39,7 +39,7 @@ final class OpenTVAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificati
         }
         Task {
             await CloudKitSyncCoordinator.shared.start()
-            guard let model, model.hasLoaded else {
+            guard await model.restoreLibraryIfNeeded() else {
                 completionHandler(.noData)
                 return
             }
@@ -132,7 +132,8 @@ final class PartnerShareInbox {
 struct OpenTVTrackerApp: App {
     @UIApplicationDelegateAdaptor(OpenTVAppDelegate.self) private var appDelegate
     @Environment(\.scenePhase) private var scenePhase
-    @State private var model: AppModel
+    private let testModel: AppModel?
+    private var model: AppModel { testModel ?? appDelegate.model }
     private let partnerSharingService: any PartnerSharingProviding
     private let allowsRemoteArtwork: Bool
     private let forcesTrailerPlaybackFailure: Bool
@@ -154,7 +155,7 @@ struct OpenTVTrackerApp: App {
         }
 
         if let uiTestSeed {
-            _model = State(initialValue: AppModel(
+            testModel = AppModel(
                 store: MemoryLibraryStore(),
                 recommendationService: DeterministicRecommendationService(),
                 sharedConversationNotifier: NoopSharedConversationNotifier(),
@@ -163,9 +164,9 @@ struct OpenTVTrackerApp: App {
                 catalogService: LocalCatalogService(titles: uiTestSeed.titles),
                 traktService: UnconfiguredTraktSyncService(),
                 seed: uiTestSeed
-            ))
+            )
         } else {
-            _model = State(initialValue: AppModel())
+            testModel = nil
         }
         partnerSharingService = uiTestSeed != nil
             || processInfo.environment["XCTestConfigurationFilePath"] != nil
@@ -174,7 +175,7 @@ struct OpenTVTrackerApp: App {
         allowsRemoteArtwork = uiTestSeed == nil
         forcesTrailerPlaybackFailure = isCoreJourneyUITest
         #else
-        _model = State(initialValue: AppModel())
+        testModel = nil
         partnerSharingService = CloudKitPartnerSharingService()
         allowsRemoteArtwork = true
         forcesTrailerPlaybackFailure = false
@@ -188,7 +189,6 @@ struct OpenTVTrackerApp: App {
                 .environment(\.allowsRemoteArtwork, allowsRemoteArtwork)
                 .environment(\.forcesTrailerPlaybackFailure, forcesTrailerPlaybackFailure)
                 .task {
-                    appDelegate.model = model
                     await model.load()
                     var joinedDuringLaunch = false
                     PartnerShareInbox.shared.attach { outcome in

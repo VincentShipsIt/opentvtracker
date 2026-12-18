@@ -290,7 +290,15 @@ final class PartnerActivityNotifierInjectionTests: XCTestCase {
             seed: .sample
         )
 
+        let restored = await model.restoreLibraryIfNeeded()
+        XCTAssertTrue(restored)
+        XCTAssertTrue(model.sharedSpace.isCloudSharingEnabled)
+        XCTAssertFalse(model.hasLoaded)
+        let backgroundRequests = await notifier.authorizationRequestCount()
+        XCTAssertEqual(backgroundRequests, 0)
+        model.sharedSpace.cloudZoneName = "updated-by-push"
         await model.load()
+        XCTAssertEqual(model.sharedSpace.cloudZoneName, "updated-by-push")
 
         let authorizationRequests = await notifier.authorizationRequestCount()
         XCTAssertEqual(authorizationRequests, 1)

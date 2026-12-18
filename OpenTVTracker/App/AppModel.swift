@@ -51,6 +51,7 @@ final class AppModel {
     private(set) var importResolutionAliases: [String: ImportResolutionAlias]
     private(set) var hasCompletedFirstRun: Bool
     private(set) var hasLoaded = false
+    @ObservationIgnored private var libraryRestore: Task<Bool, Never>?
     var persistenceError: String?
     private(set) var remoteRankedRecommendations: [Recommendation] = []
     var recommendationRequestID = UUID()
@@ -197,11 +198,15 @@ final class AppModel {
         return TitleSimilarity.matches(for: source, among: titlesOnSelectedProviders, limit: limit)
     }
 
-    func load() async {
-        guard !hasLoaded else { return }
-        defer { hasLoaded = true }
-        var canReconcileReminders = true
+    // A silent push can arrive before the first scene, or while it is restoring the same library.
+    func restoreLibraryIfNeeded() async -> Bool {
+        if let libraryRestore { return await libraryRestore.value }
+        let task = Task { await restoreLibrary() }
+        libraryRestore = task
+        return await task.value
+    }
 
+    private func restoreLibrary() async -> Bool {
         do {
             if let storedSnapshot = try await store.load() {
                 let snapshot = ImportedLibraryMetadataSanitizer.sanitized(storedSnapshot)
@@ -224,8 +229,15 @@ final class AppModel {
             }
         } catch {
             persistenceError = "Your saved library could not be opened. Your catalog and saved data remain separate."
-            canReconcileReminders = false
+            return false
         }
+        return true
+    }
+
+    func load() async {
+        guard !hasLoaded else { return }
+        defer { hasLoaded = true }
+        let canReconcileReminders = await restoreLibraryIfNeeded()
         if sharedSpace.isCloudSharingEnabled {
             await partnerActivityNotifier.requestAuthorization()
         }
@@ -371,23 +383,6 @@ extension AppModel {
     /// Non-mutating library index. Does not promote catalog/discovery rows.
     func titleIndex(for id: MediaTitle.ID) -> Int? {
         LibraryTitleIndex.index(of: id, in: titles, cache: titleIndexByID)
-    }
-
-    /// Promotes a catalog or discovery title into the personal library when absent.
-    @discardableResult
-    func ensureTrackableTitleIndex(for id: MediaTitle.ID) -> Int? {
-        if let index = titleIndex(for: id) { return index }
-        guard let catalogTitle = catalogSearchResults.first(where: { $0.id == id })
-            ?? discoveryCatalogTitles.first(where: { $0.id == id })
-        else { return nil }
-        titles.append(catalogTitle)
-        return titleIndex(for: id)
-    }
-
-    /// Legacy name for write paths that intentionally promote into the library.
-    @discardableResult
-    func trackableTitleIndex(for id: MediaTitle.ID) -> Int? {
-        ensureTrackableTitleIndex(for: id)
     }
 
     func rebuildTitleIndex() {

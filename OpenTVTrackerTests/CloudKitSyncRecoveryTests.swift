@@ -238,6 +238,11 @@ extension CloudKitSyncRecoveryTests {
         let restored = CloudKitSyncStore(scope: .privateDatabase, persistence: persistence)
         await restored.acknowledge(saved: [CloudSyncRecordBuilder.record(for: first, systemFields: nil)], deleted: [])
         await restored.purge(zoneID: third.recordID.zoneID)
+        // Simulate retry and save callbacks arriving after the user leaves.
+        await restored.markZoneRecoveryRequired(for: third.recordID)
+        await restored.prepareRetryWithoutSystemFields(recordID: third.recordID, reason: .missingRecord)
+        await restored.registerZoneRecoveryFailure(for: third.recordID)
+        await restored.acknowledge(saved: [CloudSyncRecordBuilder.record(for: third, systemFields: nil)], deleted: [])
         let finalStore = CloudKitSyncStore(scope: .privateDatabase, persistence: persistence)
         let queued = await finalStore.mutation(for: second.recordID)
         let fields = await finalStore.hasSystemFields(for: second.recordID)

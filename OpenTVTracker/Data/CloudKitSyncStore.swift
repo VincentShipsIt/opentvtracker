@@ -108,7 +108,7 @@ actor CloudKitSyncStore {
 
     func acknowledge(saved: [CKRecord], deleted: [CKRecord.ID]) {
         for record in saved {
-            guard persistSystemFields(for: record) else { continue }
+            guard hasPendingMutation(for: record.recordID), persistSystemFields(for: record) else { continue }
             if record.recordID.recordName == CloudSyncPayloadCodec.feedID { cachePayload(record) }
             if let pending = outbox[record.recordID.syncKey],
                pending.recordID != record.recordID || pending.updatedAt > (record["updatedAt"] as? Date ?? .distantFuture) {
@@ -164,12 +164,14 @@ actor CloudKitSyncStore {
         recordID: CKRecord.ID,
         reason: CloudSyncRetryReason
     ) {
+        guard hasPendingMutation(for: recordID) else { return }
         systemFields.removeValue(forKey: recordID.syncKey)
         persistSystemFields()
         registerApplicationRetry(for: recordID, reason: reason)
     }
 
     func markZoneRecoveryRequired(for recordID: CKRecord.ID) {
+        guard hasPendingMutation(for: recordID) else { return }
         pendingZoneRecoveries.insert(recordID.syncKey)
         persistence.savePendingZoneRecoveries(pendingZoneRecoveries)
     }
@@ -184,6 +186,7 @@ actor CloudKitSyncStore {
     }
 
     func registerZoneRecoveryFailure(for recordID: CKRecord.ID) {
+        guard hasPendingMutation(for: recordID) else { return }
         registerApplicationRetry(for: recordID, reason: .zoneRecovery)
     }
 
