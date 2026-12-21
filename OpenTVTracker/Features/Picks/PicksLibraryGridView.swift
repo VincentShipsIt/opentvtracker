@@ -7,6 +7,8 @@ struct PicksLibraryGridView: View {
     /// Changes whenever the ranking should be recomputed from scratch (filters, audience,
     /// search, services). Between changes, newly loaded pages only append.
     let orderKey: String
+    /// The current search and filters match titles, but none on the selected services.
+    let hasMatchesOffServices: Bool
     let audience: WatchingAudience
     @Binding var searchText: String
     @Binding var searchIncludesAllCatalog: Bool
@@ -84,15 +86,6 @@ struct PicksLibraryGridView: View {
                             gridTile(for: title)
                         }
                     }
-                    // One sentinel instead of a per-tile trigger: it re-arms after every page,
-                    // so a page the filters hide entirely can't stall the scroll. It only
-                    // loads while the user is within reach of the bottom, so paging follows
-                    // the scroll instead of draining the whole catalog at once.
-                    Color.clear
-                        .frame(height: 1)
-                        .task(id: "\(nearBottom)-\(gridTitles.count)-\(model.discoveryCatalogTitles.count)-\(model.catalogSearchResults.count)") {
-                            await loadMoreIfNeeded()
-                        }
                     resultFooter
                 }
                 .padding(.horizontal, 14)
@@ -104,6 +97,12 @@ struct PicksLibraryGridView: View {
         .ignoresSafeArea(edges: .top)
         .scrollDismissesKeyboard(.interactively)
         .trackingNearBottom($nearBottom)
+        .onChange(of: pagingTrigger, initial: true) { _, trigger in
+            // Unstructured on purpose: a view-bound task is cancelled when the grid changes,
+            // which dropped the in-flight page and left the scroll stuck.
+            guard trigger.shouldLoad else { return }
+            Task { await loadNextPage() }
+        }
         .accessibilityIdentifier("picks.library-grid")
         .task(id: trimmedSearch) { await model.searchCatalog(text: trimmedSearch) }
         .onChange(of: OrderSnapshot(key: orderKey, ids: orderedTitles.map(\.id)), initial: true) { _, new in
@@ -351,7 +350,7 @@ private struct PicksGridTile: View {
 extension PicksLibraryGridView {
     @ViewBuilder
     fileprivate func emptyState(browsing: Bool) -> some View {
-        if !browsing, !searchIncludesAllCatalog, !model.catalogSearchResults.isEmpty {
+        if !browsing, hasMatchesOffServices {
             ContentUnavailableView {
                 Label("Not on your services", systemImage: "tv.slash")
             } description: {
@@ -371,16 +370,17 @@ extension PicksLibraryGridView {
 }
 
 extension PicksLibraryGridView {
-    fileprivate func loadMoreIfNeeded() async {
-        guard nearBottom else { return }
-        if trimmedSearch.isEmpty {
-            guard model.hasMoreDiscoveryCatalogTitles, model.discoveryCatalogError == nil,
-                  !model.discoveryCatalogTitles.isEmpty else { return }
-            await model.loadMoreDiscoveryCatalog()
-        } else {
-            guard model.catalogSearchError == nil else { return }
-            await model.loadMoreCatalogResults(text: trimmedSearch)
-        }
+    fileprivate var pagingTrigger: PagingTrigger {
+        let browsing = trimmedSearch.isEmpty
+        return PagingTrigger(
+            isNearBottom: nearBottom,
+            isLoading: browsing ? model.isLoadingDiscoveryCatalog : model.isSearchingCatalog,
+            hasMore: browsing
+                ? model.hasMoreDiscoveryCatalogTitles && !model.discoveryCatalogTitles.isEmpty
+                : model.hasMoreCatalogResults,
+            hasError: (browsing ? model.discoveryCatalogError : model.catalogSearchError) != nil,
+            page: browsing ? model.discoveryCatalogPagination.nextPage ?? 0 : model.catalogSearchPage
+        )
     }
 
     fileprivate func loadNextPage() async {

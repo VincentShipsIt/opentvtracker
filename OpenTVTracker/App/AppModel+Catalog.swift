@@ -106,7 +106,7 @@ extension AppModel {
             discoveryCatalogPagination = capped
             discoveryCatalogError = indexFetchError
         } catch {
-            guard discoveryCatalogRequestID == requestID else { return }
+            guard !error.isCancelledRequest, discoveryCatalogRequestID == requestID else { return }
             discoveryCatalogError = error.localizedDescription
         }
     }

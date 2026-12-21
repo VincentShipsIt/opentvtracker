@@ -43,6 +43,7 @@ struct PicksHomeView: View {
                                 || !searchIncludesAllCatalog
                         ),
                         orderKey: gridOrderKey,
+                        hasMatchesOffServices: hasMatchesOffServices,
                         audience: audience,
                         searchText: $searchText,
                         searchIncludesAllCatalog: $searchIncludesAllCatalog,
@@ -84,10 +85,24 @@ struct PicksHomeView: View {
         }
     }
 
+    /// Whether dropping only the services restriction would show something, filters included.
+    private var hasMatchesOffServices: Bool {
+        guard !searchIncludesAllCatalog,
+              !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+        return !model.rankedPicks(
+            for: audience,
+            filter: filter,
+            excludeVoted: false,
+            searchText: searchText,
+            restrictToSelectedProviders: false
+        ).isEmpty
+    }
+
     /// Identity of the grid's ranking: a change re-ranks from scratch, anything else only appends.
     private var gridOrderKey: String {
         [
-            audience.rawValue,
+            // Includes the group: switching groups changes the votes and tastes behind the ranking.
+            String(describing: model.swipeContext(for: audience)),
             String(describing: filter),
             searchText.trimmingCharacters(in: .whitespacesAndNewlines),
             String(searchIncludesAllCatalog),

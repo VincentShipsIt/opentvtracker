@@ -305,6 +305,16 @@ struct AssistantComposer: View {
     let onSubmit: () -> Void
     let onToggleVoice: () -> Void
 
+    /// Return adds one trailing newline and no words (autocorrect may still fix the last word),
+    /// so pasted text that happens to end in a newline stays in the field for editing.
+    static func isReturnKey(from oldValue: String, to newValue: String) -> Bool {
+        func words(_ text: String) -> Int { text.split(whereSeparator: \.isWhitespace).count }
+        func newlines(_ text: String) -> Int { text.count(where: \.isNewline) }
+        return newValue.last == "\n"
+            && newlines(newValue) == newlines(oldValue) + 1
+            && words(newValue) == words(oldValue)
+    }
+
     private func submitIfReady() {
         guard !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         onSubmit()
@@ -326,10 +336,10 @@ struct AssistantComposer: View {
                         .lineLimit(1...4)
                         .submitLabel(.send)
                         .onSubmit(submitIfReady)
-                        .onChange(of: prompt) { _, newValue in
+                        .onChange(of: prompt) { oldValue, newValue in
                             // A vertical-axis field inserts a newline on Return instead of
-                            // firing onSubmit, so treat a trailing newline as "send".
-                            guard newValue.last == "\n" else { return }
+                            // firing onSubmit, so treat a typed trailing newline as "send".
+                            guard Self.isReturnKey(from: oldValue, to: newValue) else { return }
                             prompt = newValue.trimmingCharacters(in: .newlines)
                             submitIfReady()
                         }
