@@ -145,11 +145,67 @@ private struct PicksPillRow<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                content
+        PillFlowLayout(spacing: 8) {
+            content
+        }
+    }
+}
+
+/// Wraps pills onto new lines instead of scrolling sideways, so no chip is clipped.
+private struct PillFlowLayout: Layout {
+    var spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let maxWidth = proposal.width ?? .infinity
+        let rows = arrange(maxWidth: maxWidth, subviews: subviews)
+        let height = rows.last.map { $0.top + $0.height } ?? 0
+        let width = proposal.width ?? rows.map(\.width).max() ?? 0
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for row in arrange(maxWidth: bounds.width, subviews: subviews) {
+            var originX = bounds.minX
+            for index in row.indices {
+                let size = subviews[index].sizeThatFits(.unspecified)
+                subviews[index].place(
+                    at: CGPoint(x: originX, y: bounds.minY + row.top),
+                    proposal: ProposedViewSize(size)
+                )
+                originX += size.width + spacing
             }
         }
+    }
+
+    private struct Row {
+        var indices: [Int] = []
+        var width: CGFloat = 0
+        var height: CGFloat = 0
+        var top: CGFloat = 0
+    }
+
+    private func arrange(maxWidth: CGFloat, subviews: Subviews) -> [Row] {
+        var rows: [Row] = []
+        var current = Row()
+        var offsetY: CGFloat = 0
+        for index in subviews.indices {
+            let size = subviews[index].sizeThatFits(.unspecified)
+            let added = current.indices.isEmpty ? size.width : size.width + spacing
+            if !current.indices.isEmpty, current.width + added > maxWidth {
+                current.top = offsetY
+                rows.append(current)
+                offsetY += current.height + spacing
+                current = Row()
+            }
+            current.width += current.indices.isEmpty ? size.width : size.width + spacing
+            current.height = max(current.height, size.height)
+            current.indices.append(index)
+        }
+        if !current.indices.isEmpty {
+            current.top = offsetY
+            rows.append(current)
+        }
+        return rows
     }
 }
 

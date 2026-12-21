@@ -207,3 +207,12 @@ private actor DiscoveryCatalogPaginationStub: CatalogProviding {
         requests
     }
 }
+
+final class CancelledRequestTests: XCTestCase {
+    func testSupersededRequestsAreNotTreatedAsFailures() {
+        XCTAssertTrue(CancellationError().isCancelledRequest)
+        XCTAssertTrue(URLError(.cancelled).isCancelledRequest)
+        XCTAssertFalse(URLError(.notConnectedToInternet).isCancelledRequest)
+        XCTAssertFalse(CatalogServiceError.unavailable.isCancelledRequest)
+    }
+}

@@ -182,7 +182,7 @@ struct CircleHomeView: View {
                 .foregroundStyle(.white)
 
             if model.circleDrops.isEmpty {
-                Text("Tap Send on any show’s detail screen to pitch it to your girlfriend or close circle.")
+                Text("Tap Send on any show’s detail screen to pitch it to your Circle.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .padding(.vertical, 8)

@@ -305,6 +305,11 @@ struct AssistantComposer: View {
     let onSubmit: () -> Void
     let onToggleVoice: () -> Void
 
+    private func submitIfReady() {
+        guard !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        onSubmit()
+    }
+
     var body: some View {
         VStack(spacing: 8) {
             if let errorMessage = voice.errorMessage {
@@ -319,8 +324,15 @@ struct AssistantComposer: View {
                     TextField("What should we watch?", text: $prompt, axis: .vertical)
                         .focused(isPromptFocused)
                         .lineLimit(1...4)
-                        .submitLabel(.search)
-                        .onSubmit(onSubmit)
+                        .submitLabel(.send)
+                        .onSubmit(submitIfReady)
+                        .onChange(of: prompt) { _, newValue in
+                            // A vertical-axis field inserts a newline on Return instead of
+                            // firing onSubmit, so treat a trailing newline as "send".
+                            guard newValue.last == "\n" else { return }
+                            prompt = newValue.trimmingCharacters(in: .newlines)
+                            submitIfReady()
+                        }
 
                     Button(
                         voice.isRecording ? "Stop listening" : "Use voice",

@@ -6,7 +6,7 @@ enum AppTab: Hashable {
     case circle
     case upNext
 
-    /// Picks (Swipe + Library Grid) is the front door.
+    /// Picks (Swipe Deck + Discovery Wall) is the front door.
     static var launchDefault: AppTab {
         .picks
     }

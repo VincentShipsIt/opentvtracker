@@ -143,10 +143,8 @@ extension AppModel {
             pagination.markExhausted()
             discoveryCatalogPagination = pagination
             discoveryCatalogError = nil
-        } catch is CancellationError {
-            return
         } catch {
-            guard discoveryCatalogRequestID == requestID else { return }
+            guard !error.isCancelledRequest, discoveryCatalogRequestID == requestID else { return }
             discoveryCatalogError = error.localizedDescription
         }
     }
@@ -283,10 +281,8 @@ extension AppModel {
             catalogSearchPage = 1
             hasMoreCatalogResults = results.count >= 20
             catalogSearchError = nil
-        } catch is CancellationError {
-            return
         } catch {
-            guard catalogSearchRequestID == requestID else { return }
+            guard !error.isCancelledRequest, catalogSearchRequestID == requestID else { return }
             catalogSearchResults = []
             catalogSearchError = error.localizedDescription
         }
@@ -315,7 +311,7 @@ extension AppModel {
             hasMoreCatalogResults = results.count >= 20
             catalogSearchError = nil
         } catch {
-            guard catalogSearchRequestID == requestID else { return }
+            guard !error.isCancelledRequest, catalogSearchRequestID == requestID else { return }
             catalogSearchError = error.localizedDescription
         }
     }
@@ -364,5 +360,13 @@ extension AppModel {
     @discardableResult
     func trackableTitleIndex(for id: MediaTitle.ID) -> Int? {
         ensureTrackableTitleIndex(for: id)
+    }
+}
+
+extension Error {
+    /// A superseded request (new search, tab change) surfaces as `CancellationError` or
+    /// `URLError.cancelled`; neither is a failure the user should see.
+    var isCancelledRequest: Bool {
+        self is CancellationError || (self as? URLError)?.code == .cancelled
     }
 }

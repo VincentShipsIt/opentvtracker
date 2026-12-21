@@ -42,6 +42,7 @@ struct PicksHomeView: View {
                             restrictToSelectedProviders: searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                                 || !searchIncludesAllCatalog
                         ),
+                        orderKey: gridOrderKey,
                         audience: audience,
                         searchText: $searchText,
                         searchIncludesAllCatalog: $searchIncludesAllCatalog,
@@ -83,6 +84,18 @@ struct PicksHomeView: View {
         }
     }
 
+    /// Identity of the grid's ranking: a change re-ranks from scratch, anything else only appends.
+    private var gridOrderKey: String {
+        [
+            audience.rawValue,
+            String(describing: filter),
+            searchText.trimmingCharacters(in: .whitespacesAndNewlines),
+            String(searchIncludesAllCatalog),
+            String(model.hasLoaded),
+            model.selectedProviderIDs.map(\.rawValue).sorted().joined(separator: ",")
+        ].joined(separator: "|")
+    }
+
     private var floatingTopBar: some View {
         HStack {
             AudienceMenuButton(audience: $audience)
@@ -92,7 +105,7 @@ struct PicksHomeView: View {
             HStack(spacing: 4) {
                 OverlayIconButton(
                     systemImage: layoutMode == .swipe ? "square.grid.2x2" : "rectangle.stack",
-                    accessibilityLabel: layoutMode == .swipe ? "Switch to Library Grid" : "Switch to Swipe Deck",
+                    accessibilityLabel: layoutMode == .swipe ? "Switch to Discovery Wall" : "Switch to Swipe Deck",
                     isActive: layoutMode == .grid
                 ) {
                     layoutMode = layoutMode == .swipe ? .grid : .swipe
