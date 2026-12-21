@@ -305,6 +305,23 @@ struct AssistantComposer: View {
     let onSubmit: () -> Void
     let onToggleVoice: () -> Void
 
+    /// Return adds one trailing newline, no words, and at most a one-character autocorrect fix
+    /// (a swap counts as two changes), so pasted text that ends in a newline, including text
+    /// pasted over a selection, stays in the field for editing.
+    static func isReturnKey(from oldValue: String, to newValue: String) -> Bool {
+        func words(_ text: String) -> Int { text.split(whereSeparator: \.isWhitespace).count }
+        func newlines(_ text: String) -> Int { text.count(where: \.isNewline) }
+        return newValue.last == "\n"
+            && newlines(newValue) == newlines(oldValue) + 1
+            && words(newValue) == words(oldValue)
+            && newValue.dropLast().difference(from: oldValue).count <= 2
+    }
+
+    private func submitIfReady() {
+        guard !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        onSubmit()
+    }
+
     var body: some View {
         VStack(spacing: 8) {
             if let errorMessage = voice.errorMessage {
@@ -319,8 +336,15 @@ struct AssistantComposer: View {
                     TextField("What should we watch?", text: $prompt, axis: .vertical)
                         .focused(isPromptFocused)
                         .lineLimit(1...4)
-                        .submitLabel(.search)
-                        .onSubmit(onSubmit)
+                        .submitLabel(.send)
+                        .onSubmit(submitIfReady)
+                        .onChange(of: prompt) { oldValue, newValue in
+                            // A vertical-axis field inserts a newline on Return instead of
+                            // firing onSubmit, so treat a typed trailing newline as "send".
+                            guard Self.isReturnKey(from: oldValue, to: newValue) else { return }
+                            prompt = newValue.trimmingCharacters(in: .newlines)
+                            submitIfReady()
+                        }
 
                     Button(
                         voice.isRecording ? "Stop listening" : "Use voice",

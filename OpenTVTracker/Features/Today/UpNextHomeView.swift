@@ -97,7 +97,7 @@ struct UpNextHomeView: View {
                     Text("Nothing in progress yet")
                         .font(.headline)
                         .foregroundStyle(.white)
-                    Text("Swipe right on Picks or add a show from the Library Grid to start watching.")
+                    Text("Swipe right on Picks or browse the Discovery Wall to start watching.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)

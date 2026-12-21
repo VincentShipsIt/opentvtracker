@@ -42,6 +42,8 @@ struct PicksHomeView: View {
                             restrictToSelectedProviders: searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                                 || !searchIncludesAllCatalog
                         ),
+                        orderKey: gridOrderKey,
+                        hasMatchesOffServices: hasMatchesOffServices,
                         audience: audience,
                         searchText: $searchText,
                         searchIncludesAllCatalog: $searchIncludesAllCatalog,
@@ -83,6 +85,32 @@ struct PicksHomeView: View {
         }
     }
 
+    /// Whether dropping only the services restriction would show something, filters included.
+    private var hasMatchesOffServices: Bool {
+        guard !searchIncludesAllCatalog,
+              !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+        return !model.rankedPicks(
+            for: audience,
+            filter: filter,
+            excludeVoted: false,
+            searchText: searchText,
+            restrictToSelectedProviders: false
+        ).isEmpty
+    }
+
+    /// Identity of the grid's ranking: a change re-ranks from scratch, anything else only appends.
+    private var gridOrderKey: String {
+        [
+            // Includes the group: switching groups changes the votes and tastes behind the ranking.
+            String(describing: model.swipeContext(for: audience)),
+            String(describing: filter),
+            searchText.trimmingCharacters(in: .whitespacesAndNewlines),
+            String(searchIncludesAllCatalog),
+            String(model.hasLoaded),
+            model.selectedProviderIDs.map(\.rawValue).sorted().joined(separator: ",")
+        ].joined(separator: "|")
+    }
+
     private var floatingTopBar: some View {
         HStack {
             AudienceMenuButton(audience: $audience)
@@ -92,7 +120,7 @@ struct PicksHomeView: View {
             HStack(spacing: 4) {
                 OverlayIconButton(
                     systemImage: layoutMode == .swipe ? "square.grid.2x2" : "rectangle.stack",
-                    accessibilityLabel: layoutMode == .swipe ? "Switch to Library Grid" : "Switch to Swipe Deck",
+                    accessibilityLabel: layoutMode == .swipe ? "Switch to Discovery Wall" : "Switch to Swipe Deck",
                     isActive: layoutMode == .grid
                 ) {
                     layoutMode = layoutMode == .swipe ? .grid : .swipe

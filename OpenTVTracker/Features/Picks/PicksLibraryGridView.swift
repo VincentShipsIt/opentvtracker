@@ -4,6 +4,11 @@ import SwiftUI
 struct PicksLibraryGridView: View {
     @Environment(AppModel.self) private var model
     let titles: [MediaTitle]
+    /// Changes whenever the ranking should be recomputed from scratch (filters, audience,
+    /// search, services). Between changes, newly loaded pages only append.
+    let orderKey: String
+    /// The current search and filters match titles, but none on the selected services.
+    let hasMatchesOffServices: Bool
     let audience: WatchingAudience
     @Binding var searchText: String
     @Binding var searchIncludesAllCatalog: Bool
@@ -11,19 +16,35 @@ struct PicksLibraryGridView: View {
     let onRecommend: (MediaTitle) -> Void
     let onMatched: (MediaTitle) -> Void
 
+    private struct OrderSnapshot: Equatable {
+        var key: String
+        var ids: [MediaTitle.ID]
+    }
+
+    @State private var snapshot = OrderSnapshot(key: "", ids: [])
+    @State private var nearBottom = true
+
+    /// Ranked titles, kept in the order the viewer first saw them.
+    private var orderedTitles: [MediaTitle] {
+        StableTitleOrder.merge(
+            previous: snapshot.key == orderKey ? snapshot.ids : [],
+            ranked: titles
+        )
+    }
+
     private let columns = [
         GridItem(.flexible(), spacing: 10),
         GridItem(.flexible(), spacing: 10)
     ]
 
-    private var trimmedSearch: String {
+    fileprivate var trimmedSearch: String {
         searchText.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
-                if trimmedSearch.isEmpty, let hero = titles.first {
+                if trimmedSearch.isEmpty, let hero = orderedTitles.first {
                     heroBanner(for: hero)
                 } else {
                     Color.clear.frame(height: 108)
@@ -63,14 +84,6 @@ struct PicksLibraryGridView: View {
                     LazyVGrid(columns: columns, spacing: 10) {
                         ForEach(gridTitles) { title in
                             gridTile(for: title)
-                                .task {
-                                    guard title.id == gridTitles.last?.id else { return }
-                                    if trimmedSearch.isEmpty, model.hasMoreDiscoveryCatalogTitles, model.discoveryCatalogError == nil {
-                                        await model.loadMoreDiscoveryCatalog()
-                                    } else if !trimmedSearch.isEmpty, model.catalogSearchError == nil {
-                                        await model.loadMoreCatalogResults(text: trimmedSearch)
-                                    }
-                                }
                         }
                     }
                     resultFooter
@@ -83,8 +96,18 @@ struct PicksLibraryGridView: View {
         .background(Color.black)
         .ignoresSafeArea(edges: .top)
         .scrollDismissesKeyboard(.interactively)
+        .trackingNearBottom($nearBottom)
+        .onChange(of: pagingTrigger, initial: true) { _, trigger in
+            // Unstructured on purpose: a view-bound task is cancelled when the grid changes,
+            // which dropped the in-flight page and left the scroll stuck.
+            guard trigger.shouldLoad else { return }
+            Task { await loadNextPage() }
+        }
         .accessibilityIdentifier("picks.library-grid")
         .task(id: trimmedSearch) { await model.searchCatalog(text: trimmedSearch) }
+        .onChange(of: OrderSnapshot(key: orderKey, ids: orderedTitles.map(\.id)), initial: true) { _, new in
+            snapshot = new
+        }
     }
 
     @ViewBuilder
@@ -93,7 +116,7 @@ struct PicksLibraryGridView: View {
         let loading = browsing ? model.isLoadingDiscoveryCatalog : model.isSearchingCatalog
         let error = browsing ? model.discoveryCatalogError : model.catalogSearchError
         let hasMore = browsing ? model.hasMoreDiscoveryCatalogTitles : model.hasMoreCatalogResults
-        if loading || !model.hasLoaded {
+        if loading || (browsing && !model.hasLoaded && orderedTitles.isEmpty) {
             ProgressView().frame(maxWidth: .infinity)
         } else if error != nil {
             VStack(spacing: 10) {
@@ -103,32 +126,14 @@ struct PicksLibraryGridView: View {
             }
             .frame(maxWidth: .infinity)
         } else {
-            if titles.isEmpty {
-                ContentUnavailableView(
-                    browsing ? "No matching picks" : "No results for “\(trimmedSearch)”",
-                    systemImage: "film.stack",
-                    description: Text("Try clearing a filter or searching another title.")
-                )
+            if orderedTitles.isEmpty {
+                emptyState(browsing: browsing)
             }
             if hasMore {
                 Button("Load more") { Task { await loadNextPage() } }
                     .actionButton()
                     .frame(maxWidth: .infinity)
             }
-        }
-    }
-
-    private func loadNextPage() async {
-        if trimmedSearch.isEmpty {
-            if model.discoveryCatalogTitles.isEmpty {
-                await model.refreshDiscoveryCatalog()
-            } else {
-                await model.loadMoreDiscoveryCatalog()
-            }
-        } else if model.catalogSearchPage == 0 {
-            await model.searchCatalog(text: trimmedSearch)
-        } else {
-            await model.loadMoreCatalogResults(text: trimmedSearch)
         }
     }
 
@@ -143,8 +148,8 @@ struct PicksLibraryGridView: View {
     }
 
     private var gridTitles: [MediaTitle] {
-        guard trimmedSearch.isEmpty else { return titles }
-        return Array(titles.dropFirst())
+        guard trimmedSearch.isEmpty else { return orderedTitles }
+        return Array(orderedTitles.dropFirst())
     }
 
     private func heroBanner(for title: MediaTitle) -> some View {
@@ -339,5 +344,56 @@ private struct PicksGridTile: View {
             return "\(provider.name) · \(title.runtimeMinutes)m"
         }
         return "\(title.runtimeMinutes)m"
+    }
+}
+
+extension PicksLibraryGridView {
+    @ViewBuilder
+    fileprivate func emptyState(browsing: Bool) -> some View {
+        if !browsing, hasMatchesOffServices {
+            ContentUnavailableView {
+                Label("Not on your services", systemImage: "tv.slash")
+            } description: {
+                Text("“\(trimmedSearch)” matched titles outside your selected services.")
+            } actions: {
+                Button("Search the whole catalog") { searchIncludesAllCatalog = true }
+                    .actionButton()
+            }
+        } else {
+            ContentUnavailableView(
+                browsing ? "No matching picks" : "No results for “\(trimmedSearch)”",
+                systemImage: "film.stack",
+                description: Text("Try clearing a filter or searching another title.")
+            )
+        }
+    }
+}
+
+extension PicksLibraryGridView {
+    fileprivate var pagingTrigger: PagingTrigger {
+        let browsing = trimmedSearch.isEmpty
+        return PagingTrigger(
+            isNearBottom: nearBottom,
+            isLoading: browsing ? model.isLoadingDiscoveryCatalog : model.isSearchingCatalog,
+            hasMore: browsing
+                ? model.hasMoreDiscoveryCatalogTitles && !model.discoveryCatalogTitles.isEmpty
+                : model.hasMoreCatalogResults,
+            hasError: (browsing ? model.discoveryCatalogError : model.catalogSearchError) != nil,
+            page: browsing ? model.discoveryCatalogPagination.nextPage ?? 0 : model.catalogSearchPage
+        )
+    }
+
+    fileprivate func loadNextPage() async {
+        if trimmedSearch.isEmpty {
+            if model.discoveryCatalogTitles.isEmpty {
+                await model.refreshDiscoveryCatalog()
+            } else {
+                await model.loadMoreDiscoveryCatalog()
+            }
+        } else if model.catalogSearchPage == 0 {
+            await model.searchCatalog(text: trimmedSearch)
+        } else {
+            await model.loadMoreCatalogResults(text: trimmedSearch)
+        }
     }
 }

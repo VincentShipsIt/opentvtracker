@@ -16,7 +16,7 @@ The app's marketing version and build number are owned by [`project.yml`](projec
 - View live Embassy Cinemas showtimes and open official Embassy, Eden, and Citadel booking pages.
 - Import and export a portable, versioned library.
 
-The four tabs are **Chat** (the front door: three daily suggestions you and your partner can vote on, plus a conversational assistant), **Today**, **Discover**, and **Library**. Tracking works without iCloud, Trakt, OpenRouter, or the official proxy.
+The four tabs are **Picks** (the front door: a swipe deck and a Discovery Wall of titles on your services), **Agent** (a conversational assistant), **Circle** (suggestions you and your close circle can send and vote on), and **Up Next**. Tracking works without iCloud, Trakt, OpenRouter, or the official proxy.
 
 ## Documentation
 

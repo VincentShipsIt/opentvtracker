@@ -38,7 +38,7 @@ struct MediaDetailView: View {
                         }
                         .padding(.horizontal, AppTheme.horizontalPadding)
                         .padding(.top, 16)
-                        .padding(.bottom, 40)
+                        .padding(.bottom, 120)
                     }
                 }
                 .ignoresSafeArea(edges: .top)

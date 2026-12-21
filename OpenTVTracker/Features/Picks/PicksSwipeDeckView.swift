@@ -140,7 +140,7 @@ struct PicksSwipeDeckView: View {
                 .accessibilityLabel("Like \(title.title)")
                 .accessibilityIdentifier("picks.like")
             }
-            .padding(.bottom, 98)
+            .padding(.bottom, 106)
         }
     }
 
@@ -152,14 +152,14 @@ struct PicksSwipeDeckView: View {
             Text("All caught up")
                 .font(.title2.weight(.bold))
                 .foregroundStyle(.white)
-            Text("Browse the Library Grid, ask the Agent, or clear filters for fresh picks.")
+            Text("Browse the Discovery Wall, ask the Agent, or clear filters for fresh picks.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 260)
 
             HStack(spacing: 12) {
-                Button("Library Grid", action: onSwitchToGrid)
+                Button("Discovery Wall", action: onSwitchToGrid)
                     .actionButton(prominent: true)
                 Button("Ask Agent", action: onOpenAgent)
                     .actionButton()
@@ -288,7 +288,7 @@ private struct SwipeDeckPosterView: View {
                 }
             }
             .padding(.horizontal, 22)
-            .padding(.bottom, 168)
+            .padding(.bottom, 192)
             .allowsHitTesting(false)
         }
     }

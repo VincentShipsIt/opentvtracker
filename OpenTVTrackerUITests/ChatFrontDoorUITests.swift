@@ -74,4 +74,16 @@ final class ChatFrontDoorUITests: XCTestCase {
         let composer = app.descendants(matching: .any)["assistant.composer"]
         XCTAssertTrue(composer.waitForExistence(timeout: 10), "Expected the chat composer on the Agent tab")
     }
+
+    func testReturnSendsTheAgentPrompt() {
+        app.tabBars.buttons["Agent"].tap()
+        let composer = app.descendants(matching: .any)["assistant.composer"]
+        XCTAssertTrue(composer.waitForExistence(timeout: 10))
+        let prompt = composer.descendants(matching: .any)
+            .matching(NSPredicate(format: "placeholderValue == 'What should we watch?'")).firstMatch
+        prompt.tap()
+        prompt.typeText("Something funny\n")
+        XCTAssertTrue(app.staticTexts["Something funny"].waitForExistence(timeout: 10), "Return should send the prompt")
+        XCTAssertFalse(app.buttons["assistant.find-picks"].isEnabled, "The draft should be cleared after sending")
+    }
 }
