@@ -152,7 +152,7 @@ private struct PicksPillRow<Content: View>: View {
 }
 
 /// Wraps pills onto new lines instead of scrolling sideways, so no chip is clipped.
-private struct PillFlowLayout: Layout {
+struct PillFlowLayout: Layout {
     var spacing: CGFloat
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
@@ -167,7 +167,7 @@ private struct PillFlowLayout: Layout {
         for row in arrange(maxWidth: bounds.width, subviews: subviews) {
             var originX = bounds.minX
             for index in row.indices {
-                let size = subviews[index].sizeThatFits(.unspecified)
+                let size = pillSize(subviews[index], maxWidth: bounds.width)
                 subviews[index].place(
                     at: CGPoint(x: originX, y: bounds.minY + row.top),
                     proposal: ProposedViewSize(size)
@@ -184,12 +184,19 @@ private struct PillFlowLayout: Layout {
         var top: CGFloat = 0
     }
 
+    /// A pill wider than the whole row (accessibility text sizes) wraps its label instead of overflowing.
+    private func pillSize(_ pill: LayoutSubview, maxWidth: CGFloat) -> CGSize {
+        let ideal = pill.sizeThatFits(.unspecified)
+        guard ideal.width > maxWidth else { return ideal }
+        return pill.sizeThatFits(ProposedViewSize(width: maxWidth, height: nil))
+    }
+
     private func arrange(maxWidth: CGFloat, subviews: Subviews) -> [Row] {
         var rows: [Row] = []
         var current = Row()
         var offsetY: CGFloat = 0
         for index in subviews.indices {
-            let size = subviews[index].sizeThatFits(.unspecified)
+            let size = pillSize(subviews[index], maxWidth: maxWidth)
             let added = current.indices.isEmpty ? size.width : size.width + spacing
             if !current.indices.isEmpty, current.width + added > maxWidth {
                 current.top = offsetY

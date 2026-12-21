@@ -305,14 +305,16 @@ struct AssistantComposer: View {
     let onSubmit: () -> Void
     let onToggleVoice: () -> Void
 
-    /// Return adds one trailing newline and no words (autocorrect may still fix the last word),
-    /// so pasted text that happens to end in a newline stays in the field for editing.
+    /// Return adds one trailing newline, no words, and at most a one-character autocorrect fix
+    /// (a swap counts as two changes), so pasted text that ends in a newline, including text
+    /// pasted over a selection, stays in the field for editing.
     static func isReturnKey(from oldValue: String, to newValue: String) -> Bool {
         func words(_ text: String) -> Int { text.split(whereSeparator: \.isWhitespace).count }
         func newlines(_ text: String) -> Int { text.count(where: \.isNewline) }
         return newValue.last == "\n"
             && newlines(newValue) == newlines(oldValue) + 1
             && words(newValue) == words(oldValue)
+            && newValue.dropLast().difference(from: oldValue).count <= 2
     }
 
     private func submitIfReady() {

@@ -138,6 +138,7 @@
 		895769957993BD0773F03855 /* DiscoverView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51E06636334ABB672B302FEB /* DiscoverView.swift */; };
 		89DDDB84085CD719FA204B15 /* ServiceBoundaries.swift in Sources */ = {isa = PBXBuildFile; fileRef = 493F1A7537846757A044FDAE /* ServiceBoundaries.swift */; };
 		8A48D3E61C7B95B35148DAFA /* CatalogImportSafetyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 309363E80A6210E762537FF3 /* CatalogImportSafetyTests.swift */; };
+		8B3BCB9A09ED4A877EF91A53 /* PillFlowLayoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4EE580A40C8AB739EA8473D /* PillFlowLayoutTests.swift */; };
 		8D14CBB6F9CA3ACDF83F7409 /* ReminderPlannerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6715F0AA874C33CDC851335B /* ReminderPlannerTests.swift */; };
 		8D7A43E471B129970D411437 /* TVTimeListMerger.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8FEE2765A6E9DF2C669A8BF9 /* TVTimeListMerger.swift */; };
 		8ECCEC0DEF341AF7F0EABFDF /* UpcomingCalendarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52F0E3D15D2F39964A2644D6 /* UpcomingCalendarView.swift */; };
@@ -525,6 +526,7 @@
 		F32E6282CA61620FE165F866 /* PosterArtwork.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PosterArtwork.swift; sourceTree = "<group>"; };
 		F3F0802500141629529E87F3 /* TrailerPlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrailerPlayerView.swift; sourceTree = "<group>"; };
 		F4D462ACF90A4F71640F4062 /* SharedConversationModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedConversationModels.swift; sourceTree = "<group>"; };
+		F4EE580A40C8AB739EA8473D /* PillFlowLayoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PillFlowLayoutTests.swift; sourceTree = "<group>"; };
 		F61F112D5E7C9F7AD8805316 /* NearbyPartnerPairingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NearbyPartnerPairingView.swift; sourceTree = "<group>"; };
 		F6959FA42B212427BC26E3C0 /* SampleData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SampleData.swift; sourceTree = "<group>"; };
 		F823FF292350485AF96063E3 /* ViewingAnalyticsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewingAnalyticsTests.swift; sourceTree = "<group>"; };
@@ -911,6 +913,7 @@
 				72D3B828F5E37999D78BDC82 /* OpenRouterOAuthTests.swift */,
 				FB18B074C4A3A84363C317A5 /* PartnerActivityConcurrencyTests.swift */,
 				00637C04E8B4A58C1B5CDBB1 /* PartnerActivityNotificationTests.swift */,
+				F4EE580A40C8AB739EA8473D /* PillFlowLayoutTests.swift */,
 				1F15155D794E90782ECB43F7 /* RecommendationServiceTests.swift */,
 				837B100C8B46F5CDF28CBCA3 /* ReminderPlannerBoundsTests.swift */,
 				6715F0AA874C33CDC851335B /* ReminderPlannerTests.swift */,
@@ -1203,6 +1206,7 @@
 				354B9F99E8BC5F479432258D /* OpenRouterOAuthTests.swift in Sources */,
 				EEA1347EC61E6150665FF2A9 /* PartnerActivityConcurrencyTests.swift in Sources */,
 				D5252B6709B0096A0E0AD0F1 /* PartnerActivityNotificationTests.swift in Sources */,
+				8B3BCB9A09ED4A877EF91A53 /* PillFlowLayoutTests.swift in Sources */,
 				2B7C225B22689F41619D138B /* RecommendationServiceTests.swift in Sources */,
 				68FEBB59BAC756AD903E50F8 /* ReminderPlannerBoundsTests.swift in Sources */,
 				8D14CBB6F9CA3ACDF83F7409 /* ReminderPlannerTests.swift in Sources */,

@@ -49,7 +49,10 @@ final class DiscoveryWallPagingTests: XCTestCase {
             if await condition() { return }
             try await Task.sleep(for: .milliseconds(50))
         }
+        throw WaitTimeout()
     }
+
+    private struct WaitTimeout: Error {}
 }
 
 private struct WallHost: View {

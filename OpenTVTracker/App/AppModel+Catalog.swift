@@ -89,7 +89,7 @@ extension AppModel {
             } catch {
                 guard discoveryCatalogRequestID == requestID else { return }
                 indexed = []
-                indexFetchError = error.localizedDescription
+                indexFetchError = catalogFailureMessage(for: error)
             }
 
             let scheduledIDs = Set(scheduled.map(\.id))
@@ -106,8 +106,8 @@ extension AppModel {
             discoveryCatalogPagination = capped
             discoveryCatalogError = indexFetchError
         } catch {
-            guard !error.isCancelledRequest, discoveryCatalogRequestID == requestID else { return }
-            discoveryCatalogError = error.localizedDescription
+            guard discoveryCatalogRequestID == requestID, let message = catalogFailureMessage(for: error) else { return }
+            discoveryCatalogError = message
         }
     }
 
@@ -144,8 +144,8 @@ extension AppModel {
             discoveryCatalogPagination = pagination
             discoveryCatalogError = nil
         } catch {
-            guard !error.isCancelledRequest, discoveryCatalogRequestID == requestID else { return }
-            discoveryCatalogError = error.localizedDescription
+            guard discoveryCatalogRequestID == requestID, let message = catalogFailureMessage(for: error) else { return }
+            discoveryCatalogError = message
         }
     }
 
@@ -282,9 +282,9 @@ extension AppModel {
             hasMoreCatalogResults = results.count >= 20
             catalogSearchError = nil
         } catch {
-            guard !error.isCancelledRequest, catalogSearchRequestID == requestID else { return }
+            guard catalogSearchRequestID == requestID, let message = catalogFailureMessage(for: error) else { return }
             catalogSearchResults = []
-            catalogSearchError = error.localizedDescription
+            catalogSearchError = message
         }
     }
 
@@ -311,8 +311,8 @@ extension AppModel {
             hasMoreCatalogResults = results.count >= 20
             catalogSearchError = nil
         } catch {
-            guard !error.isCancelledRequest, catalogSearchRequestID == requestID else { return }
-            catalogSearchError = error.localizedDescription
+            guard catalogSearchRequestID == requestID, let message = catalogFailureMessage(for: error) else { return }
+            catalogSearchError = message
         }
     }
 
@@ -363,9 +363,20 @@ extension AppModel {
     }
 }
 
+extension AppModel {
+    /// What to tell the user about a failed catalog request, or `nil` when the caller itself was
+    /// cancelled (new search, tab change). A request cancelled underneath a caller that is still
+    /// waiting has no replacement coming, so it stays a failure the user can retry.
+    private func catalogFailureMessage(for error: Error) -> String? {
+        guard !Task.isCancelled else { return nil }
+        return error.isCancelledRequest
+            ? CatalogServiceError.unavailable.localizedDescription
+            : error.localizedDescription
+    }
+}
+
 extension Error {
-    /// A superseded request (new search, tab change) surfaces as `CancellationError` or
-    /// `URLError.cancelled`; neither is a failure the user should see.
+    /// Cancellation surfaces as `CancellationError` or `URLError.cancelled`.
     var isCancelledRequest: Bool {
         self is CancellationError || (self as? URLError)?.code == .cancelled
     }

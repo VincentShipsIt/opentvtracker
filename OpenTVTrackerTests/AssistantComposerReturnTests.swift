@@ -15,6 +15,12 @@ final class AssistantComposerReturnTests: XCTestCase {
         XCTAssertFalse(AssistantComposer.isReturnKey(from: "Tonight: ", to: "Tonight: something funny\n"))
     }
 
+    func testTextPastedOverASelectionStaysInTheField() {
+        XCTAssertFalse(AssistantComposer.isReturnKey(from: "Tonight", to: "Funny\n"))
+        XCTAssertFalse(AssistantComposer.isReturnKey(from: "Something funny", to: "Something scary\n"))
+        XCTAssertTrue(AssistantComposer.isReturnKey(from: "I recieve", to: "I receive\n"))
+    }
+
     func testEditingBackToATrailingNewlineDoesNotSend() {
         XCTAssertFalse(AssistantComposer.isReturnKey(from: "Funny\n ", to: "Funny\n"))
         XCTAssertFalse(AssistantComposer.isReturnKey(from: "Funny\nshort", to: "Funny\n"))

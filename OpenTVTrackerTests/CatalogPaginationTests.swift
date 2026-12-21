@@ -208,11 +208,51 @@ private actor DiscoveryCatalogPaginationStub: CatalogProviding {
     }
 }
 
+@MainActor
 final class CancelledRequestTests: XCTestCase {
+    func testRequestCancelledUnderAWaitingSearchStaysRetryable() async {
+        let model = makeModel(CancelledRequestStub(cancelledPage: 1))
+
+        await model.searchCatalog(text: "series")
+
+        XCTAssertEqual(model.catalogSearchError, CatalogServiceError.unavailable.localizedDescription)
+        XCTAssertFalse(model.isSearchingCatalog)
+    }
+
+    func testCancelledCallersReportNoFailure() async {
+        let model = makeModel(CancelledRequestStub(cancelledPage: 2, cancelsCaller: true))
+
+        await Task { await model.refreshDiscoveryCatalog() }.value
+
+        XCTAssertNil(model.discoveryCatalogError)
+        XCTAssertFalse(model.isLoadingDiscoveryCatalog)
+        XCTAssertEqual(model.discoveryCatalogPagination.nextPage, 2, "The missed page is still due")
+    }
+
+    private func makeModel(_ service: CancelledRequestStub) -> AppModel {
+        AppModel(store: MemoryLibraryStore(), catalogService: service, seed: .empty)
+    }
+
     func testSupersededRequestsAreNotTreatedAsFailures() {
         XCTAssertTrue(CancellationError().isCancelledRequest)
         XCTAssertTrue(URLError(.cancelled).isCancelledRequest)
         XCTAssertFalse(URLError(.notConnectedToInternet).isCancelledRequest)
         XCTAssertFalse(CatalogServiceError.unavailable.isCancelledRequest)
+    }
+}
+
+/// Fails one page the way `URLSession` reports a cancelled request.
+private struct CancelledRequestStub: CatalogProviding {
+    let cancelledPage: Int
+    var cancelsCaller = false
+
+    func search(_ query: MediaSearchQuery) async throws -> [MediaTitle] {
+        guard query.page == cancelledPage else { return Array(LibrarySnapshot.sample.titles.prefix(2)) }
+        if cancelsCaller { withUnsafeCurrentTask { $0?.cancel() } }
+        throw URLError(.cancelled)
+    }
+
+    func title(kind: MediaKind, catalogID: Int, region: StreamingRegion) async throws -> MediaTitle {
+        throw CatalogServiceError.notFound
     }
 }
