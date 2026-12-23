@@ -329,7 +329,9 @@ extension AccessibilityEvidenceUITestCase {
     private func interactiveChromeElements(
         excludingContainersOf target: XCUIElement? = nil
     ) -> [XCUIElement] {
-        let floatingRootTabs = app.buttons.matching(
+        // Only iPad's floating tabs sit outside a tab bar. On iPhone the bar already covers them,
+        // and probing each tab again nearly doubles the suite's run time.
+        let floatingRootTabs = app.tabBars.firstMatch.exists ? [] : app.buttons.matching(
             NSPredicate(format: "label IN %@", ["Picks", "Agent", "Circle", "Up Next"])
         ).allElementsBoundByIndex
         let chrome = app.navigationBars.allElementsBoundByIndex
