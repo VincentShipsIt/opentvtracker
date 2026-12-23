@@ -79,8 +79,7 @@ final class ChatFrontDoorUITests: XCTestCase {
         app.tabBars.buttons["Agent"].tap()
         let composer = app.descendants(matching: .any)["assistant.composer"]
         XCTAssertTrue(composer.waitForExistence(timeout: 10))
-        let prompt = composer.descendants(matching: .any)
-            .matching(NSPredicate(format: "placeholderValue == 'What should we watch?'")).firstMatch
+        let prompt = app.textViews["assistant.prompt"]
         prompt.tap()
         prompt.typeText("Something funny\n")
         XCTAssertTrue(app.staticTexts["Something funny"].waitForExistence(timeout: 10), "Return should send the prompt")

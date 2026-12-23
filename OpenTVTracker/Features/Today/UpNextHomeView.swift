@@ -11,10 +11,7 @@ struct UpNextHomeView: View {
     @State private var showsSettings = false
     @State private var showsFullLibrary = false
 
-    private let gridColumns = [
-        GridItem(.flexible(), spacing: 10),
-        GridItem(.flexible(), spacing: 10)
-    ]
+    private let gridColumns = PosterGrid.columns
 
     private var watchlistTitles: [MediaTitle] {
         var seen: Set<MediaTitle.ID> = []
@@ -54,13 +51,13 @@ struct UpNextHomeView: View {
                     }
                     .sharedBackgroundVisibility(.hidden)
                 }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Settings", systemImage: "gearshape") {
-                        showsSettings = true
-                    }
-                    .accessibilityIdentifier("upnext.settings")
-                }
+                // Narrow bars move the last items into an overflow menu, so Library comes first.
                 ToolbarItemGroup(placement: .topBarTrailing) {
+                    Button("Library", systemImage: "rectangle.stack") {
+                        showsFullLibrary = true
+                    }
+                    .accessibilityIdentifier("upnext.library")
+
                     NavigationLink {
                         UpcomingCalendarView()
                     } label: {
@@ -68,10 +65,10 @@ struct UpNextHomeView: View {
                     }
                     .accessibilityIdentifier("home.upcoming-calendar")
 
-                    Button("Library", systemImage: "rectangle.stack") {
-                        showsFullLibrary = true
+                    Button("Settings", systemImage: "gearshape") {
+                        showsSettings = true
                     }
-                    .accessibilityIdentifier("upnext.library")
+                    .accessibilityIdentifier("upnext.settings")
                 }
             }
             .navigationDestination(for: MediaTitle.self) { title in
@@ -184,6 +181,7 @@ struct UpNextHomeView: View {
 }
 
 private struct UpNextContinueCard: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let title: MediaTitle
     let subtitle: String
     let progressFraction: Double
@@ -196,7 +194,7 @@ private struct UpNextContinueCard: View {
             Button(action: onOpen) {
                 ZStack(alignment: .bottomLeading) {
                     BackdropArtwork(title: title, cornerRadius: 16)
-                        .frame(height: 176)
+                        .frame(height: dynamicTypeSize.isAccessibilitySize ? 300 : 176)
                         .frame(maxWidth: .infinity)
 
                     LinearGradient(
@@ -210,12 +208,12 @@ private struct UpNextContinueCard: View {
                         Text(subtitle)
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(.white.opacity(0.75))
-                            .lineLimit(1)
+                            .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
 
                         Text(title.title)
                             .font(.title2.weight(.heavy))
                             .foregroundStyle(.white)
-                            .lineLimit(1)
+                            .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
 
                         GeometryReader { proxy in
                             ZStack(alignment: .leading) {
@@ -241,9 +239,12 @@ private struct UpNextContinueCard: View {
                     .foregroundStyle(.black)
                     .frame(width: 36, height: 36)
                     .background(.white, in: Circle())
+                    .minimumTouchTarget()
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             }
             .buttonStyle(.plain)
-            .padding(14)
+            .padding(10)
+            .accessibilityIdentifier(isLead ? "home.mark-next-watched" : "upnext.mark-next.\(title.id)")
             .accessibilityLabel(title.kind == .movie ? "Mark \(title.title) watched" : "Mark next episode of \(title.title) watched")
         }
     }

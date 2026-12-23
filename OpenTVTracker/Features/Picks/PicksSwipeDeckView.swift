@@ -6,6 +6,8 @@ struct PicksSwipeDeckView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let titles: [MediaTitle]
+    /// Changes whenever the deck should be re-ranked; otherwise newly loaded titles go underneath.
+    let orderKey: String
     @Binding var audience: WatchingAudience
     @Binding var swipeHistory: [MediaTitle.ID]
     let onSelectTitle: (MediaTitle) -> Void
@@ -16,18 +18,28 @@ struct PicksSwipeDeckView: View {
 
     @State private var dragOffset: CGSize = .zero
     @State private var isAnimatingOut = false
+    @State private var snapshot = TitleOrderSnapshot()
 
     private let swipeThreshold: CGFloat = 105
+    /// Load the next catalog page while this many cards are still left to swipe.
+    private let refillThreshold = 6
+
+    private var deck: [MediaTitle] { snapshot.ordered(titles, key: orderKey) }
+
+    private var pagingTrigger: PagingTrigger {
+        model.browsePagingTrigger(isNearEnd: titles.count < refillThreshold)
+    }
 
     var body: some View {
+        let deck = deck
         ZStack {
             Color.black.ignoresSafeArea()
 
-            if let topTitle = titles.first {
-                if titles.count > 1 {
+            if let topTitle = deck.first {
+                if deck.count > 1 {
                     SwipeDeckPosterView(
-                        title: titles[1],
-                        whisper: model.socialWhisper(for: titles[1].id, audience: audience)
+                        title: deck[1],
+                        whisper: model.socialWhisper(for: deck[1].id, audience: audience)
                     )
                         .scaleEffect(0.96 + min(abs(dragOffset.width) / 1400, 0.04))
                         .opacity(0.65 + min(abs(dragOffset.width) / 350, 0.35))
@@ -51,11 +63,21 @@ struct PicksSwipeDeckView: View {
                     .accessibilityIdentifier("picks.top-card")
 
                 bottomControls(for: topTitle)
+            } else if model.isLoadingDiscoveryCatalog {
+                ProgressView("Finding more picks…")
+                    .foregroundStyle(.white)
             } else {
                 emptyDeckState
             }
         }
         .ignoresSafeArea()
+        .onChange(of: TitleOrderSnapshot(key: orderKey, ids: deck.map(\.id)), initial: true) { _, new in
+            snapshot = new
+        }
+        .onChange(of: pagingTrigger, initial: true) { _, trigger in
+            guard trigger.shouldLoad else { return }
+            Task { await model.loadNextBrowsePage() }
+        }
     }
 
     private var swipeStamps: some View {
@@ -164,6 +186,12 @@ struct PicksSwipeDeckView: View {
                 Button("Ask Agent", action: onOpenAgent)
                     .actionButton()
             }
+            if model.discoveryCatalogError != nil {
+                Button("Couldn’t load more. Try again", systemImage: "arrow.clockwise") {
+                    Task { await model.loadNextBrowsePage() }
+                }
+                .actionButton()
+            }
             if !swipeHistory.isEmpty {
                 Button("Undo last swipe", systemImage: "arrow.uturn.backward", action: undoLastSwipe)
                     .actionButton()
@@ -226,6 +254,7 @@ struct PicksSwipeDeckView: View {
 
     private func undoLastSwipe() {
         guard let lastID = swipeHistory.popLast() else { return }
+        snapshot.moveToFront(lastID)
         model.clearSuggestionVote(for: lastID, audience: audience)
     }
 }

@@ -330,7 +330,7 @@ extension AccessibilityEvidenceUITestCase {
         excludingContainersOf target: XCUIElement? = nil
     ) -> [XCUIElement] {
         let floatingRootTabs = app.buttons.matching(
-            NSPredicate(format: "label IN %@", ["Today", "Library", "Discover"])
+            NSPredicate(format: "label IN %@", ["Picks", "Agent", "Circle", "Up Next"])
         ).allElementsBoundByIndex
         let chrome = app.navigationBars.allElementsBoundByIndex
             + app.tabBars.allElementsBoundByIndex

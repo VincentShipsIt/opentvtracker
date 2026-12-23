@@ -29,7 +29,7 @@ struct DiscoveryAssistantView: View {
     @State private var prompt = ""
     @State private var response: DiscoveryAssistantResponse?
     @State private var voice = VoiceSearchTranscriber()
-    @FocusState private var isPromptFocused: Bool
+    @State private var isPromptFocused = false
     @AccessibilityFocusState(for: .voiceOver) private var isResponseSummaryFocused: Bool
 
     private static let responseAnchor = "assistant.response-anchor"
@@ -299,23 +299,12 @@ private struct AssistantResultCard: View {
 }
 
 struct AssistantComposer: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Binding var prompt: String
-    var isPromptFocused: FocusState<Bool>.Binding
+    @Binding var isPromptFocused: Bool
     let voice: VoiceSearchTranscriber
     let onSubmit: () -> Void
     let onToggleVoice: () -> Void
-
-    /// Return adds one trailing newline, no words, and at most a one-character autocorrect fix
-    /// (a swap counts as two changes), so pasted text that ends in a newline, including text
-    /// pasted over a selection, stays in the field for editing.
-    static func isReturnKey(from oldValue: String, to newValue: String) -> Bool {
-        func words(_ text: String) -> Int { text.split(whereSeparator: \.isWhitespace).count }
-        func newlines(_ text: String) -> Int { text.count(where: \.isNewline) }
-        return newValue.last == "\n"
-            && newlines(newValue) == newlines(oldValue) + 1
-            && words(newValue) == words(oldValue)
-            && newValue.dropLast().difference(from: oldValue).count <= 2
-    }
 
     private func submitIfReady() {
         guard !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
@@ -333,18 +322,12 @@ struct AssistantComposer: View {
 
             ContentPanel(cornerRadius: 22) {
                 HStack(alignment: .bottom, spacing: 8) {
-                    TextField("What should we watch?", text: $prompt, axis: .vertical)
-                        .focused(isPromptFocused)
-                        .lineLimit(1...4)
-                        .submitLabel(.send)
-                        .onSubmit(submitIfReady)
-                        .onChange(of: prompt) { oldValue, newValue in
-                            // A vertical-axis field inserts a newline on Return instead of
-                            // firing onSubmit, so treat a typed trailing newline as "send".
-                            guard Self.isReturnKey(from: oldValue, to: newValue) else { return }
-                            prompt = newValue.trimmingCharacters(in: .newlines)
-                            submitIfReady()
-                        }
+                    PromptField(
+                        placeholder: "What should we watch?",
+                        text: $prompt,
+                        isFocused: $isPromptFocused,
+                        onReturn: submitIfReady
+                    )
 
                     Button(
                         voice.isRecording ? "Stop listening" : "Use voice",
@@ -368,10 +351,13 @@ struct AssistantComposer: View {
                 .padding(.vertical, 10)
             }
 
-            Text(voice.isRecording ? "Listening… tap stop when finished" : "Voice uses on-device recognition when your iPhone supports it.")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            // At accessibility sizes this hint would push the field off a small screen.
+            if voice.isRecording || !dynamicTypeSize.isAccessibilitySize {
+                Text(voice.isRecording ? "Listening… tap stop when finished" : "Voice uses on-device recognition when your iPhone supports it.")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
         }
         .padding(.horizontal, AppTheme.horizontalPadding)
         .padding(.top, 10)

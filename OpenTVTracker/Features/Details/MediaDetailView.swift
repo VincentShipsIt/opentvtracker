@@ -117,7 +117,7 @@ struct MediaDetailView: View {
                     .font(.subheadline.weight(.bold))
                     .foregroundStyle(.black)
                     .frame(maxWidth: .infinity)
-                    .frame(height: 46)
+                    .frame(minHeight: 46)
                     .background(.white, in: RoundedRectangle(cornerRadius: 12))
             }
             .buttonStyle(.plain)
@@ -130,7 +130,7 @@ struct MediaDetailView: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 18)
-                    .frame(height: 46)
+                    .frame(minHeight: 46)
                     .background(.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 12))
             }
             .buttonStyle(.plain)

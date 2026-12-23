@@ -14,6 +14,27 @@ struct PagingTrigger: Equatable {
     }
 }
 
+extension AppModel {
+    /// Paging state for browsing the catalog, shared by the Discovery Wall and the swipe deck.
+    func browsePagingTrigger(isNearEnd: Bool) -> PagingTrigger {
+        PagingTrigger(
+            isNearBottom: isNearEnd,
+            isLoading: isLoadingDiscoveryCatalog,
+            hasMore: hasMoreDiscoveryCatalogTitles && !discoveryCatalogTitles.isEmpty,
+            hasError: discoveryCatalogError != nil,
+            page: discoveryCatalogPagination.nextPage ?? 0
+        )
+    }
+
+    func loadNextBrowsePage() async {
+        if discoveryCatalogTitles.isEmpty {
+            await refreshDiscoveryCatalog()
+        } else {
+            await loadMoreDiscoveryCatalog()
+        }
+    }
+}
+
 extension View {
     /// Mirrors whether the scroll position is within ~a screen of the content's end.
     func trackingNearBottom(_ isNear: Binding<Bool>) -> some View {
@@ -23,4 +44,9 @@ extension View {
             isNear.wrappedValue = near
         }
     }
+}
+
+/// Two posters across on iPhone, more on wider screens.
+enum PosterGrid {
+    static let columns = [GridItem(.adaptive(minimum: 150), spacing: 10)]
 }
