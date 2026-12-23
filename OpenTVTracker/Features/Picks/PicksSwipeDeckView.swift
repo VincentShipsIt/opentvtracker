@@ -64,8 +64,11 @@ struct PicksSwipeDeckView: View {
 
                 bottomControls(for: topTitle)
             } else if model.isLoadingDiscoveryCatalog {
-                ProgressView("Finding more picks…")
-                    .foregroundStyle(.white)
+                VStack(spacing: 16) {
+                    ProgressView("Finding more picks…")
+                        .foregroundStyle(.white)
+                    undoLastSwipeButton
+                }
             } else {
                 emptyDeckState
             }
@@ -166,6 +169,16 @@ struct PicksSwipeDeckView: View {
         }
     }
 
+    /// Undo for an empty deck, where the round controls are gone.
+    @ViewBuilder
+    private var undoLastSwipeButton: some View {
+        if !swipeHistory.isEmpty {
+            Button("Undo last swipe", systemImage: "arrow.uturn.backward", action: undoLastSwipe)
+                .actionButton()
+                .accessibilityIdentifier("picks.undo")
+        }
+    }
+
     private var emptyDeckState: some View {
         VStack(spacing: 16) {
             Image(systemName: "sparkles.tv")
@@ -192,11 +205,7 @@ struct PicksSwipeDeckView: View {
                 }
                 .actionButton()
             }
-            if !swipeHistory.isEmpty {
-                Button("Undo last swipe", systemImage: "arrow.uturn.backward", action: undoLastSwipe)
-                    .actionButton()
-                    .accessibilityIdentifier("picks.undo")
-            }
+            undoLastSwipeButton
             Button("Reset filters", action: onResetFilters)
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(.secondary)

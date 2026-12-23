@@ -20,14 +20,15 @@ extension AppModel {
         PagingTrigger(
             isNearBottom: isNearEnd,
             isLoading: isLoadingDiscoveryCatalog,
-            hasMore: hasMoreDiscoveryCatalogTitles && !discoveryCatalogTitles.isEmpty,
+            // Loaded pages, not titles: a page can be valid and still hold nothing in the viewer's language.
+            hasMore: hasMoreDiscoveryCatalogTitles && !discoveryCatalogPagination.loadedPages.isEmpty,
             hasError: discoveryCatalogError != nil,
             page: discoveryCatalogPagination.nextPage ?? 0
         )
     }
 
     func loadNextBrowsePage() async {
-        if discoveryCatalogTitles.isEmpty {
+        if discoveryCatalogPagination.loadedPages.isEmpty {
             await refreshDiscoveryCatalog()
         } else {
             await loadMoreDiscoveryCatalog()

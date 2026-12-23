@@ -30,7 +30,19 @@ final class DiscoveryWallPagingTests: XCTestCase {
     }
 
     func testSwipeDeckLoadsMorePagesBeforeItRunsOut() async throws {
-        let service = SlowCatalogStub(titles: LibrarySnapshot.sample.titles, lastPage: 5)
+        try await assertDeckLoadsEveryPage(firstPagesAreEmpty: false)
+    }
+
+    func testSwipeDeckKeepsLoadingWhenTheFirstPagesAreEmpty() async throws {
+        try await assertDeckLoadsEveryPage(firstPagesAreEmpty: true)
+    }
+
+    private func assertDeckLoadsEveryPage(firstPagesAreEmpty: Bool) async throws {
+        let service = SlowCatalogStub(
+            titles: LibrarySnapshot.sample.titles,
+            lastPage: 5,
+            firstPagesAreEmpty: firstPagesAreEmpty
+        )
         let model = AppModel(store: MemoryLibraryStore(), catalogService: service, seed: .empty)
         await model.refreshDiscoveryCatalog()
 
@@ -124,9 +136,11 @@ private struct DeckHost: View {
 private actor SlowCatalogStub: CatalogProviding {
     private let titles: [MediaTitle]
     private let lastPage: Int
+    private let firstPagesAreEmpty: Bool
     private(set) var requestedPages: [Int] = []
 
-    init(titles: [MediaTitle], lastPage: Int) {
+    init(titles: [MediaTitle], lastPage: Int, firstPagesAreEmpty: Bool = false) {
+        self.firstPagesAreEmpty = firstPagesAreEmpty
         self.titles = titles
         self.lastPage = lastPage
     }
@@ -135,7 +149,7 @@ private actor SlowCatalogStub: CatalogProviding {
         requestedPages.append(query.page)
         guard query.page <= lastPage else { throw CatalogServiceError.notFound }
         let slowPages = lastPage - 2
-        guard query.page > 2 else { return Array(titles.dropLast(slowPages)) }
+        guard query.page > 2 else { return firstPagesAreEmpty ? [] : Array(titles.dropLast(slowPages)) }
         try await Task.sleep(for: .milliseconds(400))
         return [titles[titles.count - slowPages + query.page - 3]]
     }
