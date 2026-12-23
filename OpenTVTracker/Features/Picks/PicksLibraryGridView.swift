@@ -10,32 +10,20 @@ struct PicksLibraryGridView: View {
     /// The current search and filters match titles, but none on the selected services.
     let hasMatchesOffServices: Bool
     let audience: WatchingAudience
+    var topBarClearance: CGFloat = 108
     @Binding var searchText: String
     @Binding var searchIncludesAllCatalog: Bool
     let onSelectTitle: (MediaTitle) -> Void
     let onRecommend: (MediaTitle) -> Void
     let onMatched: (MediaTitle) -> Void
 
-    private struct OrderSnapshot: Equatable {
-        var key: String
-        var ids: [MediaTitle.ID]
-    }
-
-    @State private var snapshot = OrderSnapshot(key: "", ids: [])
+    @State private var snapshot = TitleOrderSnapshot()
     @State private var nearBottom = true
 
     /// Ranked titles, kept in the order the viewer first saw them.
     private var orderedTitles: [MediaTitle] {
-        StableTitleOrder.merge(
-            previous: snapshot.key == orderKey ? snapshot.ids : [],
-            ranked: titles
-        )
+        snapshot.ordered(titles, key: orderKey)
     }
-
-    private let columns = [
-        GridItem(.flexible(), spacing: 10),
-        GridItem(.flexible(), spacing: 10)
-    ]
 
     fileprivate var trimmedSearch: String {
         searchText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -47,41 +35,25 @@ struct PicksLibraryGridView: View {
                 if trimmedSearch.isEmpty, let hero = orderedTitles.first {
                     heroBanner(for: hero)
                 } else {
-                    Color.clear.frame(height: 108)
+                    Color.clear.frame(height: topBarClearance)
                 }
 
                 VStack(alignment: .leading, spacing: 14) {
                     searchField
 
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(sectionHeading)
-                            .font(.title3.weight(.bold))
-                            .foregroundStyle(.white)
-                        Spacer()
-                        if !trimmedSearch.isEmpty, !model.selectedProviderIDs.isEmpty {
-                            Button {
-                                searchIncludesAllCatalog.toggle()
-                            } label: {
-                                Text(searchIncludesAllCatalog ? "All catalog" : "My services")
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(searchIncludesAllCatalog ? .black : .white)
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 5)
-                                    .background(
-                                        searchIncludesAllCatalog ? Color.white : Color.white.opacity(0.14),
-                                        in: Capsule()
-                                    )
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityIdentifier("picks.search-catalog-scope")
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .firstTextBaseline) {
+                            headingText
+                            Spacer()
+                            headingDetails
                         }
-                        Text("\(gridTitles.count) titles")
-                            .font(.caption.weight(.medium))
-                            .foregroundStyle(.secondary)
-                            .monospacedDigit()
+                        VStack(alignment: .leading, spacing: 8) {
+                            headingText
+                            HStack(alignment: .firstTextBaseline) { headingDetails }
+                        }
                     }
 
-                    LazyVGrid(columns: columns, spacing: 10) {
+                    LazyVGrid(columns: PosterGrid.columns, spacing: 10) {
                         ForEach(gridTitles) { title in
                             gridTile(for: title)
                         }
@@ -105,7 +77,7 @@ struct PicksLibraryGridView: View {
         }
         .accessibilityIdentifier("picks.library-grid")
         .task(id: trimmedSearch) { await model.searchCatalog(text: trimmedSearch) }
-        .onChange(of: OrderSnapshot(key: orderKey, ids: orderedTitles.map(\.id)), initial: true) { _, new in
+        .onChange(of: TitleOrderSnapshot(key: orderKey, ids: orderedTitles.map(\.id)), initial: true) { _, new in
             snapshot = new
         }
     }
@@ -145,6 +117,37 @@ struct PicksLibraryGridView: View {
         case .solo:
             return "Discover Solo"
         }
+    }
+
+    private var headingText: some View {
+        Text(sectionHeading)
+            .font(.title3.weight(.bold))
+            .foregroundStyle(.white)
+    }
+
+    @ViewBuilder
+    private var headingDetails: some View {
+        if !trimmedSearch.isEmpty, !model.selectedProviderIDs.isEmpty {
+            Button {
+                searchIncludesAllCatalog.toggle()
+            } label: {
+                Text(searchIncludesAllCatalog ? "All catalog" : "My services")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(searchIncludesAllCatalog ? .black : .white)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(
+                        searchIncludesAllCatalog ? Color.white : Color.white.opacity(0.14),
+                        in: Capsule()
+                    )
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("picks.search-catalog-scope")
+        }
+        Text(gridTitles.count == 1 ? "1 title" : "\(gridTitles.count) titles")
+            .font(.caption.weight(.medium))
+            .foregroundStyle(.secondary)
+            .monospacedDigit()
     }
 
     private var gridTitles: [MediaTitle] {
@@ -233,7 +236,7 @@ struct PicksLibraryGridView: View {
             }
         }
         .padding(.horizontal, 12)
-        .frame(height: 40)
+        .frame(minHeight: AppAccessibility.minimumTouchTarget)
         .background(Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
     }
 
@@ -332,9 +335,13 @@ private struct PicksGridTile: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(isLiked ? "Remove like for \(title.title)" : "Like \(title.title)")
+                .accessibilityIdentifier("picks.grid-like.\(title.id)")
             }
             .padding(2)
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         }
+        // Without its own container, the tile's identifier would replace its buttons' identifiers.
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("picks.grid-tile.\(title.id)")
     }
 
@@ -371,25 +378,19 @@ extension PicksLibraryGridView {
 
 extension PicksLibraryGridView {
     fileprivate var pagingTrigger: PagingTrigger {
-        let browsing = trimmedSearch.isEmpty
+        guard !trimmedSearch.isEmpty else { return model.browsePagingTrigger(isNearEnd: nearBottom) }
         return PagingTrigger(
             isNearBottom: nearBottom,
-            isLoading: browsing ? model.isLoadingDiscoveryCatalog : model.isSearchingCatalog,
-            hasMore: browsing
-                ? model.hasMoreDiscoveryCatalogTitles && !model.discoveryCatalogTitles.isEmpty
-                : model.hasMoreCatalogResults,
-            hasError: (browsing ? model.discoveryCatalogError : model.catalogSearchError) != nil,
-            page: browsing ? model.discoveryCatalogPagination.nextPage ?? 0 : model.catalogSearchPage
+            isLoading: model.isSearchingCatalog,
+            hasMore: model.hasMoreCatalogResults,
+            hasError: model.catalogSearchError != nil,
+            page: model.catalogSearchPage
         )
     }
 
     fileprivate func loadNextPage() async {
         if trimmedSearch.isEmpty {
-            if model.discoveryCatalogTitles.isEmpty {
-                await model.refreshDiscoveryCatalog()
-            } else {
-                await model.loadMoreDiscoveryCatalog()
-            }
+            await model.loadNextBrowsePage()
         } else if model.catalogSearchPage == 0 {
             await model.searchCatalog(text: trimmedSearch)
         } else {

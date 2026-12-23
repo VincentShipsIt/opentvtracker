@@ -12,6 +12,8 @@ struct PicksHomeView: View {
     @State private var searchIncludesAllCatalog = false
     @State private var showsFilters = false
     @State private var path = NavigationPath()
+    /// Clears the floating bar: the status bar on iPhone, plus the tab bar on iPad.
+    @State private var topBarClearance: CGFloat = 108
     @State private var swipeHistory: [MediaTitle.ID] = []
     @State private var matchedTitle: MediaTitle?
     @State private var recommendTitle: MediaTitle?
@@ -23,6 +25,7 @@ struct PicksHomeView: View {
                 case .swipe:
                     PicksSwipeDeckView(
                         titles: model.rankedPicks(for: audience, filter: filter, excludeVoted: true),
+                        orderKey: rankingKey,
                         audience: $audience,
                         swipeHistory: $swipeHistory,
                         onSelectTitle: { path.append($0) },
@@ -45,6 +48,7 @@ struct PicksHomeView: View {
                         orderKey: gridOrderKey,
                         hasMatchesOffServices: hasMatchesOffServices,
                         audience: audience,
+                        topBarClearance: topBarClearance,
                         searchText: $searchText,
                         searchIncludesAllCatalog: $searchIncludesAllCatalog,
                         onSelectTitle: { path.append($0) },
@@ -55,6 +59,7 @@ struct PicksHomeView: View {
 
                 floatingTopBar
             }
+            .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top + 64 } action: { topBarClearance = $0 }
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: MediaTitle.self) { title in
                 MediaDetailView(titleID: title.id)
@@ -98,16 +103,22 @@ struct PicksHomeView: View {
         ).isEmpty
     }
 
-    /// Identity of the grid's ranking: a change re-ranks from scratch, anything else only appends.
-    private var gridOrderKey: String {
+    /// Identity of the ranking: a change re-ranks from scratch, anything else only appends.
+    private var rankingKey: String {
         [
             // Includes the group: switching groups changes the votes and tastes behind the ranking.
             String(describing: model.swipeContext(for: audience)),
             String(describing: filter),
-            searchText.trimmingCharacters(in: .whitespacesAndNewlines),
-            String(searchIncludesAllCatalog),
             String(model.hasLoaded),
             model.selectedProviderIDs.map(\.rawValue).sorted().joined(separator: ",")
+        ].joined(separator: "|")
+    }
+
+    private var gridOrderKey: String {
+        [
+            rankingKey,
+            searchText.trimmingCharacters(in: .whitespacesAndNewlines),
+            String(searchIncludesAllCatalog)
         ].joined(separator: "|")
     }
 

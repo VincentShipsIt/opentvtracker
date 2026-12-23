@@ -3,15 +3,14 @@ import SwiftUI
 /// Dedicated AI Agent tab for conversational show and movie suggestions tailored to Us, Circle, or Solo.
 struct ChatHomeView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Binding var audience: WatchingAudience
     @State private var conversation = DiscoveryConversation()
     @State private var prompt = ""
     @State private var voice = VoiceSearchTranscriber()
     @State private var path = NavigationPath()
     @State private var recommendTitle: MediaTitle?
-    @FocusState private var isPromptFocused: Bool
-
-    private static let bottomAnchor = "chat.bottom-anchor"
+    @State private var isPromptFocused = false
 
     init(audience: Binding<WatchingAudience> = .constant(.couple)) {
         _audience = audience
@@ -38,9 +37,6 @@ struct ChatHomeView: View {
                                     agentTurn(turn)
                                 }
                             }
-                            Color.clear
-                                .frame(height: 1)
-                                .id(Self.bottomAnchor)
                         }
                         .padding(.horizontal, 18)
                         .padding(.top, 12)
@@ -49,7 +45,15 @@ struct ChatHomeView: View {
                     .scrollDismissesKeyboard(.interactively)
                     .accessibilityIdentifier("chat.scroll")
                     .onChange(of: conversation.turns.count) {
-                        withAnimation { proxy.scrollTo(Self.bottomAnchor, anchor: .bottom) }
+                        guard let turn = conversation.turns.last else { return }
+                        // Start at the top of the answer; at accessibility sizes the prompt alone can fill the screen.
+                        withAnimation {
+                            if dynamicTypeSize.isAccessibilitySize {
+                                proxy.scrollTo(Self.replyAnchor(turn), anchor: .top)
+                            } else {
+                                proxy.scrollTo(turn.id, anchor: .top)
+                            }
+                        }
                     }
                 }
             }
@@ -153,6 +157,7 @@ struct ChatHomeView: View {
                 .font(.subheadline)
                 .foregroundStyle(.white.opacity(0.85))
                 .accessibilityIdentifier("chat.reply.\(turn.id)")
+                .id(Self.replyAnchor(turn))
 
             if !turn.response.matches.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -206,9 +211,10 @@ struct ChatHomeView: View {
                     .foregroundStyle(.white)
                     .frame(width: 28, height: 28)
                     .background(Color.black.opacity(0.6), in: Circle())
+                    .minimumTouchTarget()
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             }
             .buttonStyle(.plain)
-            .padding(8)
             .accessibilityLabel("Recommend \(match.title.title) to a group")
         }
         .accessibilityIdentifier("suggestion.card.\(match.title.id)")
@@ -220,6 +226,8 @@ struct ChatHomeView: View {
         }
         return "\(title.runtimeMinutes)m"
     }
+
+    private static func replyAnchor(_ turn: DiscoveryConversationTurn) -> String { "chat.reply.\(turn.id)" }
 
     private func submit() {
         let request = prompt.trimmingCharacters(in: .whitespacesAndNewlines)

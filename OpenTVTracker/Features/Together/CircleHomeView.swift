@@ -245,23 +245,38 @@ private struct WatchGroupsStripView: View {
     let onSelect: (SharedSpace) -> Void
     let onCreateTapped: () -> Void
 
+    private var heading: some View {
+        Text("Your Groups")
+            .font(.title3.weight(.bold))
+            .foregroundStyle(.white)
+    }
+
+    private var newGroupButton: some View {
+        Button(action: onCreateTapped) {
+            Label("New", systemImage: "plus")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.black)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(.white, in: Capsule())
+                .minimumTouchTarget()
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("circle.new-group")
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("Your Groups")
-                    .font(.title3.weight(.bold))
-                    .foregroundStyle(.white)
-                Spacer()
-                Button(action: onCreateTapped) {
-                    Label("New", systemImage: "plus")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.black)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                        .background(.white, in: Capsule())
+            ViewThatFits(in: .horizontal) {
+                HStack {
+                    heading
+                    Spacer()
+                    newGroupButton
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("circle.new-group")
+                VStack(alignment: .leading) {
+                    heading
+                    newGroupButton
+                }
             }
 
             ScrollView(.horizontal, showsIndicators: false) {

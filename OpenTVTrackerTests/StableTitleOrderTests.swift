@@ -35,4 +35,23 @@ final class StableTitleOrderTests: XCTestCase {
         )
         XCTAssertEqual(merged.map(\.id), ["severance", "the-bear"])
     }
+
+    func testUndoneSwipeReturnsToTheTopOfTheDeck() throws {
+        let severance = try title("severance")
+        let fallout = try title("fallout")
+        let bear = try title("the-bear")
+
+        // The bear was swiped away; undoing brings it back into the ranked titles, scored last.
+        var order = TitleOrderSnapshot(key: "deck", ids: ["severance", "fallout"])
+        order.moveToFront("the-bear")
+        let deck = order.ordered([severance, fallout, bear], key: "deck")
+        XCTAssertEqual(deck.map(\.id), ["the-bear", "severance", "fallout"])
+    }
+
+    func testChangingTheKeyRanksFromScratch() throws {
+        let order = TitleOrderSnapshot(key: "solo", ids: ["fallout", "severance"])
+        let ranked = [try title("severance"), try title("fallout")]
+        XCTAssertEqual(order.ordered(ranked, key: "solo").map(\.id), ["fallout", "severance"])
+        XCTAssertEqual(order.ordered(ranked, key: "circle").map(\.id), ["severance", "fallout"])
+    }
 }
